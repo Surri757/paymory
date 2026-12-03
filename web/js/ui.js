@@ -175,7 +175,9 @@ PM.ui = (function () {
             <span class="day__meta">${first ? '' : S.md(g.when) + ' ' + S.weekday(g.when) + ' · '}${g.list.length} 张 · ${S.money(sum)}</span></h2>
           ${g.list.map((m) => note(m, idx++)).join('')}
         </section>`;
-      }).join('') || `<div class="empty"><p>这一页还没有贴东西</p><button class="btn-ghost pressable" data-filter="all">回到全部记忆</button></div>`}
+      }).join('') || (S.archives.length
+        ? `<div class="empty"><p>这一页还没有贴东西</p><button class="btn-ghost pressable" data-compose>贴第一张</button></div>`
+        : `<div class="empty"><p>本子还是空的</p><p class="empty__s">先建一个档案：常去的店、宠物、一把琴、一段订阅，或者一个人。</p><button class="btn-ghost pressable" data-act="new-archive">建第一个档案</button></div>`)}
       <p class="j-end">翻到这一页的底了</p>
     </div>`;
   }
@@ -218,7 +220,7 @@ PM.ui = (function () {
     return `<div class="page page--albums">
       <header class="j-head"><div class="j-title"><h1 class="j-title__m">档案夹</h1><span class="j-title__tail">谁在陪着我</span></div><span class="j-count">${count(S.archives.length)} 个</span></header>
       <div class="album-tools">
-        <p>八段生活，各有自己的纸色</p>
+        <p>${S.archives.length} 段生活，各有自己的纸色</p>
         <div class="view-switch" aria-label="档案排列方式">
           <button class="pressable${view === 'board' ? ' is-on' : ''}" data-album-view="board" aria-pressed="${view === 'board'}">${icon('grid')}贴纸</button>
           <button class="pressable${view === 'list' ? ' is-on' : ''}" data-album-view="list" aria-pressed="${view === 'list'}">${icon('list')}名录</button>
@@ -318,12 +320,17 @@ PM.ui = (function () {
         </div>
       </div>
       <div class="set">
+        <button class="card set__row pressable" data-act="new-archive"><span class="card__paper">新建一个档案<i>店 / 宠物 / 物品 / 人 / 订阅</i></span></button>
         <button class="card set__row pressable" data-world-go="youth"><span class="card__paper">找一处净土<i>课后天台 / 交班以后 / 城市书房</i></span></button>
-        <button class="card set__row pressable" data-toast="账单导入会在网页版正式阶段做：把微信、支付宝的账单粘进来，金额和商家自动填好"><span class="card__paper">粘一叠账单进来<i>微信 / 支付宝账单</i></span></button>
-        <button class="card set__row pressable" data-toast="导出会在网页版正式阶段做"><span class="card__paper">把本子另存一份<i>JSON</i></span></button>
+        <button class="card set__row pressable" data-act="export"><span class="card__paper">把本子另存一份<i>导出备份（含照片）</i></span></button>
+        <button class="card set__row pressable" data-act="import"><span class="card__paper">从备份恢复<i>导入一份 JSON</i></span></button>
+        <button class="card set__row pressable" data-act="install"><span class="card__paper">把本子放到桌面<i>安装到主屏幕</i></span></button>
+        <button class="card set__row pressable" data-toast="账单导入在第二阶段做：把微信、支付宝的账单粘进来，金额和商家自动填好"><span class="card__paper">粘一叠账单进来<i>微信 / 支付宝账单</i></span></button>
         <button class="card set__row pressable" data-toast="支付感应规划在安卓版：读到支付通知后弹一张卡片，你只补一句吃了什么"><span class="card__paper">支付感应<i>安卓版</i></span></button>
+        <button class="card set__row pressable" data-act="report" aria-pressed="${PM.meta && PM.meta.report ? 'true' : 'false'}"><span class="card__paper">匿名错误上报<i>${PM.meta && PM.meta.report ? '已开启' : '已关闭'} · 不含任何记忆内容</i></span></button>
+        <button class="card set__row pressable" data-act="clear"><span class="card__paper">清空本子<i>删掉这台设备上的全部数据</i></span></button>
       </div>
-      <p class="me__note">Paymory 记的不只是钱。一家吃了很多年的店、一只陪着长大的狗、一把换过六次弦的琴，都值得一条一条写进本子里。</p>
+      <p class="me__note">数据只存在这台设备上，不上传服务器。换手机或清浏览器数据前，先导出一份备份。<a href="privacy.html" target="_blank" rel="noopener">隐私政策</a> · <a href="terms.html" target="_blank" rel="noopener">用户协议</a></p>
     </div>`;
   }
 
@@ -346,7 +353,8 @@ PM.ui = (function () {
   }
 
   function receipt(a) {
-    const rows = (a ? (BREAKDOWN[a.id] || [[a.name, a.total]]) : S.archives.slice().sort((x, y) => y.total - x.total).map((x) => [x.name, x.total]));
+    // 行项目由记忆推导：单档案按"做了什么"归类，总览按档案金额排序
+    const rows = (a ? S.breakdown(a.id) : S.archives.slice().sort((x, y) => y.total - x.total).map((x) => [x.name, x.total]));
     const total = rows.reduce((s, r) => s + r[1], 0);
     const st = a ? S.stats(a.id) : S.statsAll();
     const foot = a
@@ -427,7 +435,7 @@ PM.ui = (function () {
       </section>
       <section class="rv-s rv-ink">
         ${peakVal > 0 ? `<p class="rv-say">${CN_MONTH[peak]}月，墨最重</p>
-        <p class="rv-line" data-month-line aria-live="polite">${S.cnYear(S.today.getFullYear())} · ${CN_MONTH[peak]}月 · ${S.money(month[peak])}${(S.months.shows && S.months.shows[peak] > 0) ? '，看了场演出' : '，这个月日子贴得最满'}</p>
+        <p class="rv-line" data-month-line aria-live="polite">${S.cnYear(S.today.getFullYear())} · ${CN_MONTH[peak]}月 · ${S.money(month[peak])}，${S.peakNote(peak)}</p>
         <div class="ink12">
           <div class="ink12__row"><span class="ink12__y">${S.today.getFullYear()}</span><div class="ink12__cells">${Array.from({ length: 12 }, (_, m) => `<i data-month="${m}" style="--h:${(month[m] / peakVal).toFixed(3)};--i:${m}" class="${m === peak ? 'is-peak is-on' : ''}" aria-hidden="true"></i>`).join('')}</div></div>
           <div class="ink12__pick"><span class="ink12__pick-label">点月份看花销</span><div class="ink12__x ink12__x--pick">${Array.from({ length: 12 }, (_, m) => `<button type="button" data-month="${m}" data-label="${S.cnYear(S.today.getFullYear())} · ${CN_MONTH[m]}月 · ${S.money(month[m])}" aria-label="${S.cnYear(S.today.getFullYear())} · ${CN_MONTH[m]}月 · ${S.money(month[m])}" aria-pressed="${m === peak}" class="${m === peak ? 'is-on' : ''}">${m + 1}</button>`).join('')}</div></div>

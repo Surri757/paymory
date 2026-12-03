@@ -24,6 +24,16 @@
     state: PM.state,
     findCard: (id) => app.querySelector('[data-memory-source="' + id + '"]') || app.querySelector('.card[data-id="' + id + '"]'),
     openArchive, back, openMemory, toast: (m) => M.toast(m),
+    /** 任何数据变更后重画当前页：清掉所有页面缓存，档案夹/扉页/回望的聚合值跟着变 */
+    refresh() {
+      Object.keys(cache).forEach((k) => delete cache[k]);
+      dropDetail();
+      const c = get(PM.state.tab);
+      show(c.el);
+      app.scrollTop = 0;
+      syncChrome();
+      M.observe(c.el);
+    },
   };
 
   /* ================= 页面切换 ================= */
@@ -74,7 +84,7 @@
         : active === 'archives' ? `${S.archives.length} 段陪伴 · 各自装订`
         : active === 'review' ? `墨夜 · ${S.statsAll().days.toLocaleString('zh-CN')} 天`
         : W.isWorld(active) ? `${W.name(active)} · 歇息与回忆`
-        : '演示本子 · 刷新还原';
+        : PM.state.storage === 'db' ? '数据只存在这台设备上' : '这台设备存不了数据';
     }
     M.updateProgress();
     if (PM.atmosphere) PM.atmosphere.sync(app);
@@ -301,12 +311,12 @@
     const what = $('fWhat').value.trim() || '记了一笔';
     const note = $('fNote').value.trim();
     const on = $('fArc').querySelector('.chip.is-on');
-    const archive = on ? on.dataset.arc : (S.archives[0] ? S.archives[0].id : null);
+    let archive = on ? on.dataset.arc : (S.archives[0] ? S.archives[0].id : null);
+    if (!archive) archive = S.addArchive({ name: '我的本子', kind: '生活' }).id;   // 空本子的第一笔：自动开一页
     S.addMemory({ archive, what, amount, note, when: new Date(S.today), kind: amount ? 'receipt' : 'line' });
     PM.state.filter = 'all';
     const reviewTop = PM.state.tab === 'review' ? app.scrollTop : 0;
-    delete cache.home;                          // 首页重画，新便签从最上面落下来
-    delete cache.review;                        // 回望里的总额、点阵与月份也要跟着新记忆重画
+    Object.keys(cache).forEach((k) => delete cache[k]);   // 首页重画；档案夹/扉页/回望的聚合值也要跟着新记忆重画
     if (PM.state.tab === 'home' && !PM.state.detail) {
       const c = get('home');
       show(c.el);
@@ -331,7 +341,7 @@
     }
     M.closeSheet();
     M.hap([15, 40, 25]);
-    M.toast('贴好了。这是演示数据，刷新后还原');
+    M.toast(PM.state.storage === 'db' ? '贴好了' : '贴好了，但这台设备存不了数据，关掉页面就没了');
     $('fAmt').value = ''; $('fWhat').value = ''; $('fNote').value = '';
   }
 
@@ -463,6 +473,7 @@
   app.addEventListener('click', (e) => {
     const q = (s) => e.target.closest(s);
     let n;
+    if ((n = q('[data-act]'))) return PM.launch && PM.launch.act(n.dataset.act, n);
     if ((n = q('[data-compose]'))) return M.openSheet();
     if ((n = q('[data-world-back]'))) return goTab('home');
     if ((n = q('[data-world-go]'))) return goTab(n.dataset.worldGo);
@@ -478,10 +489,9 @@
     if ((n = q('[data-world-save]'))) {
       const memory = W.save(app);
       if (memory) {
-        delete cache.home;
-        delete cache.review;
+        Object.keys(cache).forEach((k) => delete cache[k]);
         M.hap([15, 40, 25]);
-        M.toast('贴好了。这是演示数据，刷新后还原');
+        M.toast(PM.state.storage === 'db' ? '贴好了' : '贴好了，但这台设备存不了数据，关掉页面就没了');
       }
       return;
     }
@@ -624,6 +634,30 @@
     M.initMemoryGestures();
     M.initArchiveSwipe(app, stepArchive);
     W.init(doc);
+    // 持久化：先开库读库，再决定"播种演示"还是"恢复你的本子"。测试 fixture 与 ?demo=1 不落库。
+    const fixture = !!window.__BREAK_SCENARIO__ || /[?&]demo=1\b/.test(location.search);
+    PM.state.storage = 'memory';
+    if (fixture) S.freezeDerived(true);
+    else if (PM.db) {
+      // 开库读库不阻塞首屏：最多等 250ms，超了就先用内存里的演示本子渲染，读到你的数据再换上
+      const dbReady = PM.db.open().then((ok) => (ok ? PM.db.load() : null)).catch(() => null);
+      const loaded = await Promise.race([dbReady, sleep(250)]);
+      if (loaded && loaded.meta && loaded.meta.seeded) {
+        S.hydrate(loaded); S.bind(PM.db); PM.meta = Object.assign({}, loaded.meta); PM.state.storage = 'db'; PM.db.persist();
+      } else if (loaded) {
+        S.bind(PM.db); PM.state.storage = 'db'; PM.state.seedWrite = true; PM.db.persist();
+      } else {
+        const revAtBoot = S.rev();
+        dbReady.then((l) => {
+          if (!l) return;
+          S.bind(PM.db); PM.state.storage = 'db';
+          if (l.meta && l.meta.seeded && S.rev() === revAtBoot) { S.hydrate(l); PM.meta = Object.assign({}, l.meta); PM.main.refresh(); }
+          else if (!(l.meta && l.meta.seeded)) PM.state.seedWrite = true;
+          PM.db.persist();
+        });
+      }
+    }
+    if (PM.launch) PM.launch.init({ app, screen, refresh: () => PM.main.refresh() });
     sheet.innerHTML = U.sheet();
     syncChrome();
     const c = get('home');
@@ -634,6 +668,15 @@
     waitEls.forEach((el) => el.classList.add('is-font-wait'));
     M.observe(c.el);
     doc.documentElement.classList.add('is-ready');
+    if (PM.state.seedWrite && PM.db && PM.db.available) {
+      // 只 put 不 clear：即使这 400ms 里用户已经写了东西，也不会被播种覆盖
+      setTimeout(() => {
+        const d = S.exportAll();
+        Promise.all([...d.archives.map((a) => PM.db.putArchive(a)), ...d.memories.map((m) => PM.db.putMemory(m))])
+          .then(() => PM.db.setMeta('seeded', 1)).catch(() => {});
+      }, 400);
+    }
+    setTimeout(() => { if (PM.pwa && PM.pwa.cache) PM.pwa.cache(); }, 1200);   // 异步启动后首屏图片才取，补进离线缓存
     // 氛围层是 defer 脚本：启动脚本跑完它才执行，这里等 DOMContentLoaded 再接线
     const wireAtmosphere = () => {
       if (!PM.atmosphere) return;

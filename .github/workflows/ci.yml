@@ -1,0 +1,26 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 安装审计依赖（Playwright 与 sharp 走全局，tools/lib.cjs 从 npm root -g 解析）
+        run: |
+          npm i -g playwright sharp
+          npx playwright install --with-deps chromium
+      - name: 静态与功能闸门
+        run: node tools/audit-all.cjs --fast
+      - name: 归档报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-fast
+          path: tools/out/audit-fast.md

@@ -23,7 +23,15 @@ PM.pwa = (function () {
   }
 
   function cacheResources() {
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin));
+    const set = new Set(performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin)));
+    // 响应式图片的其它档位此刻没被取到，但换设备像素比或重排后会用到：一起补进离线缓存
+    document.querySelectorAll('img[srcset]').forEach((img) => {
+      img.getAttribute('srcset').split(',').forEach((part) => {
+        const u = part.trim().split(/\s+/)[0];
+        if (u) { try { set.add(new URL(u, location.href).href); } catch (e) { /* 忽略坏地址 */ } }
+      });
+    });
+    const urls = [...set];
     if (urls.length && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'CACHE_URLS', urls });
   }
 
@@ -39,6 +47,10 @@ PM.pwa = (function () {
         hadController = true;
         if (document.readyState === 'complete') cacheResources();
         else addEventListener('load', cacheResources, { once: true });
+        // 启动是异步的（先开库再渲染），首屏图片可能在 claim 之后才取：再补两次，页面隐藏时也补一次
+        setTimeout(cacheResources, 2500);
+        setTimeout(cacheResources, 6000);
+        document.addEventListener('visibilitychange', () => { if (document.hidden) cacheResources(); });
         return;
       }
       if (reloading) return;
@@ -57,6 +69,6 @@ PM.pwa = (function () {
     }).catch(() => { /* PWA 是增强，注册失败不阻塞本子 */ });
   }
 
-  return { init, enabled, show };
+  return { init, enabled, show, cache: cacheResources };
 })();
 PM.pwa.init();

@@ -511,6 +511,40 @@
 
 **状态**：功能完成、闸门 25/26（perf `interactLong` 环境性超线，待冷机复跑）。结束快照：`refs/paymory/snapshots/iter8-20261203`（父节点 iter7-20261202）。
 
+### 第 9 轮 · 2026-12-03 · 主题：上线能力（数据落盘、备份、引导、合规、子路径部署）
+
+**为什么是这题**：用户把"上线前必须"清单整份交下来，并说"全面启动，我只看结果"；随后指定网站沿用 Zz.one Vault 的 ninglo.me，在其模块里新增一个模块即可。
+
+**能力扫描**：
+| 能力 | 用途 | 实到产物 / 没用原因 |
+|---|---|---|
+| Playwright + CDP（tools/lib） | 新增三套验收 | `store-test` 7/7、`launch-web` 8/8、`subpath-smoke` 5/5 |
+| IndexedDB（原生） | 本地存储 | `web/js/db.js`：archives / memories / meta 三个 store，带持久化请求与占用估算 |
+| Zz.one Vault（Next + OpenNext/Cloudflare） | 站点与部署 | `public/paymory/` 静态子目录 + `app/paymory/page.tsx` 重定向 + `scripts/sync-paymory.mjs` |
+| GitHub Actions | CI | `.github/workflows/ci.yml`（每次提交跑 `--fast`）与 `nightly.yml`（全量） |
+| 字体源（lxgw/LxgwWenKai v1.530） | B13 字体重切分 | **本轮未做**：先保住数据与上线链路；重切需要源 TTF + 97 片重排，且当前 perf 闸门不稳定，收益无法在本机验证 |
+| 真机（iOS / 微信 / 低端安卓） | B11 | **未做**：需要用户的设备 |
+
+**改动**：
+- 数据层重写（`data.js`）：**所有聚合由记忆推导**（总额/次数/月份/脚印/最常做/第 N 次/小票行/峰值那句人话），不再有写死的 `total`/`count`/`months`；新增 `addArchive` / `removeArchive` / `clearAll` / `exportAll` / `importAll` / `hydrate` / `bind`；演示数据只在空库首次启动播种一次，之后刷新不还原；档案带 `ord` 保持建档顺序（IndexedDB 键序会把顺序打乱）。
+- 持久层（`db.js`）：IndexedDB 三个 store、整本替换、持久化请求、占用估算；没有 IndexedDB 时退回"仅本次会话"并弹窗明说。
+- 启动不阻塞：开库读库最多等 250ms，超时先用内存演示本子渲染，读到用户数据再 `refresh()` 换上；播种落盘挪到首帧之后且**只 put 不 clear**，不会覆盖用户已写的内容。
+- 上线能力（`launch.js`）：首跑三步引导、新建档案（名字/类型/起始日/封面照片，照片压到 1400px JPEG data URL）、导出备份（JSON 含照片）、导入恢复（校验失败不动现有数据）、清空本子（二次确认）、iOS 7 天清理提醒、存不了数据的告知、安装到主屏（`beforeinstallprompt` + 文案）、匿名错误上报开关。错误上报并入 `launch.js`（少一个请求），端点校验只允许 http(s) 并拒绝 localhost/环回/私有/保留地址。
+- 合规：`privacy.html`、`terms.html`（数据只在本机、无第三方、导出/删除权利、iOS 清理风险）。
+- PWA：晚取的首屏图片与 `srcset` 其它档位补进离线缓存（异步启动后 claim 之后才取的图片原先不在缓存里）；CACHE v3。
+- 部署：Zz.one Vault 里新增 `public/paymory/`（同步脚本）+ `/paymory` 路由重定向；子路径冒烟验证 SW 作用域、manifest `start_url`/`scope`、落盘与隐私页。
+- 闸门：`store-test`（数据层单测）、`launch-web`（上线能力）、`subpath-smoke`（子路径部署）；`audit-all` 28 项；CI 两个工作流。
+
+**测试**：静态与功能 **15/15 全绿**（含 store 7/7、launch 8/8、a11y 11/11、sanctuary 104/104、interaction 10/10、touch 6/6、atmosphere 5/5、grid 62）；全量 **27/28**，唯一红是性能棘轮。`subpath-smoke` 5/5。修掉的回归：fixture 因空数组没注入（改为模块加载即播种并推导一次）、hydrate 后档案顺序被打乱（`ord`）、离线重载缺两张图（晚取资源与 srcset 档位补缓存）、隐私链接触控目标不足 44px、`review-web` 的份额断言改为由数据决定。
+
+**性能说明（如实）**：本轮给启动加了 3 个请求与开库读库，`reqN` 63（上限 64 内）；`readyAt` / `longTotal` / `interactLong` 在本机持续恶化（主机校准 74→86ms，且常驻二十余个 node 运行时），同一份代码在今天早些时候是 16/16。已做的减负：启动只等 250ms、播种落盘延后、错误上报并入 launch、氛围层 defer。**仍未拿到干净的性能绿**，需要冷机复跑；若仍红，下一步是把 `db.js`/`launch.js` 也改成 defer 并接受"首屏先出演示本子、随后换上你的数据"，或按 B13 砍字体字节。
+
+**未验证**：真机（iOS Safari / 微信内置 / 低端安卓）——B11；线上域名与 HTTPS 下的 SW 更新流程；Cloudflare 部署后的实际子路径表现；字体重切分（B13）。
+
+**下一轮**：冷机复跑 perf → B13 字体重切分 → B11 真机 → 二期账单导入。
+
+**状态**：功能与静态闸门全绿，性能待冷机复跑。结束快照：`refs/paymory/snapshots/iter9-20261203`。
+
 ### 本批小结（2026-12-01—02）
 
 - 工作流升到 v2.2：能力扫描与工具记账成为固定步骤；AnySearch 不可用时走 context7 文档兜底；PWA 用隔离上下文/随机端口/子路径验收；CSS 与 JS 动效分时间轴取证；性能闸门用主机 CPU 校准 + 预热 1 次 + 5 次中位数抗冷机噪声。

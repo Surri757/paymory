@@ -1,0 +1,28 @@
+name: nightly
+on:
+  schedule:
+    - cron: '30 18 * * *'   # 每天凌晨两点半（北京时间）跑全量
+  workflow_dispatch:
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 安装审计依赖
+        run: |
+          npm i -g playwright sharp
+          npx playwright install --with-deps chromium webkit
+      - name: 全量闸门（最坏数据、WebKit、步进帧、字体显形、性能、PWA）
+        run: node tools/audit-all.cjs
+      - name: 归档报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-full
+          path: |
+            tools/out/audit-last.md
+            tools/out/perf/report.md

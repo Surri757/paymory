@@ -45,7 +45,9 @@ const ok = (m) => console.log('PASS  ' + m);
     assert.equal(data.dots, 100);
     assert.equal(Object.values(data.counts).reduce((a, b) => a + b, 0), 100);
     assert.equal(data.counts.barber, 4);
-    assert.equal(Number(data.share), data.counts.wangcai);
+    // 份额最大的是谁由数据决定：100 点与文字共用同一组分配
+    const topId = Object.keys(data.counts).sort((a, b) => data.counts[b] - data.counts[a])[0];
+    assert.equal(Number(data.share), data.counts[topId], '每 100 块的主语应是占比最高的档案');
     assert.equal(data.dotPointer, 'none');
     const peakLabel = await page.locator(`button[data-month="${data.peakMonth}"]`).getAttribute('data-label');
     assert.ok(data.line.startsWith(peakLabel), '峰值句应指向真实峰值月份');

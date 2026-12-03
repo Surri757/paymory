@@ -399,12 +399,13 @@
       pv.hidden = false;
       void pv.offsetWidth;
       pv.classList.add('is-on');
+      M.modal.open(pv, { returnFocus: btn });
     } catch (e) {
       M.toast('卡片没生成出来，再试一次');
     }
     if (btn) btn.disabled = false;
   }
-  function hidePoster() { const pv = $('pveil'); pv.classList.remove('is-on'); setTimeout(() => { pv.hidden = true; }, 260); }
+  function hidePoster() { const pv = $('pveil'); pv.classList.remove('is-on'); setTimeout(() => { pv.hidden = true; M.modal.close(pv); }, 260); }
 
   /* ================= 事件 ================= */
   app.addEventListener('click', (e) => {
@@ -495,6 +496,8 @@
       return;
     }
     if (e.target.matches('input, textarea, [contenteditable="true"]')) return;
+    const roleButton = e.target.closest('[role="button"]');
+    if (roleButton && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); roleButton.click(); return; }
     if (!$('mcard').hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
       return M.stepMemory(e.key === 'ArrowRight' ? 1 : -1);

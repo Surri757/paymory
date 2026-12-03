@@ -1,5 +1,6 @@
 // Paymory 总审计入口：一条命令知道这棵树是不是绿的
-// 用法: node tools/audit-all.cjs           全部（含截图、逐帧、WebKit、最坏数据）
+// 用法: node tools/audit-all.cjs           全部（最坏数据默认跑 worst+empty/390 的 18 状态）
+//       node tools/audit-all.cjs --full-data  最坏数据跑四组×三宽度的 108 状态（数据/布局改动时用）
 //       node tools/audit-all.cjs --fast    只跑静态与功能断言
 //       node tools/audit-all.cjs --only=interaction,touch
 // 产出: tools/out/audit-last.json / .md，逐工具完整日志在 tools/out/audit-logs/
@@ -13,19 +14,23 @@ const LOGS = path.join(OUT, 'audit-logs');
 const REPORT = path.join(OUT, 'audit-last.json');
 const args = process.argv.slice(2);
 const fast = args.includes('--fast');
+const fullData = args.includes('--full-data');
 const onlyArg = args.find((a) => a.startsWith('--only='));
 const only = onlyArg ? onlyArg.slice(7).split(',').map((s) => s.trim()).filter(Boolean) : null;
 
 const CHECKS = [
   { id: 'syntax', kind: 'builtin', group: 'static' },
   { id: 'css', kind: 'builtin', group: 'static' },
+  { id: 'css-vars', file: 'css-vars-audit.cjs', group: 'static' },
+  { id: 'contrast', file: 'contrast-audit.cjs', group: 'static' },
   { id: 'icons', file: 'icon-audit.cjs', group: 'static' },
   { id: 'whitespace', kind: 'builtin', group: 'static' },
   { id: 'grid', file: 'grid-audit.cjs', group: 'static', ratchet: true },
   { id: 'interaction', file: 'interaction-web.cjs', group: 'functional' },
   { id: 'touch', file: 'touch-mobile.cjs', group: 'functional' },
   { id: 'sanctuary', file: 'sanctuary-web.cjs', group: 'functional' },
-  { id: 'break-ui', file: 'break-ui.cjs', group: 'full', timeout: 600000 },
+  { id: 'a11y', file: 'a11y-web.cjs', group: 'functional' },
+  { id: 'break-ui', file: 'break-ui.cjs', group: 'full', timeout: 600000, args: fullData ? [] : ['--scenario=worst,empty', '--width=390'] },
   { id: 'webkit', file: 'webkit-web.cjs', group: 'full' },
   { id: 'shots-web', file: 'shots-web.cjs', group: 'full' },
   { id: 'shots-mobile', file: 'shots-mobile.cjs', group: 'full' },
@@ -129,11 +134,11 @@ function builtin(check) {
   const results = [];
   for (const check of selected) {
     process.stdout.write('RUN  ' + check.id + ' … ');
-    const r = check.kind === 'builtin' ? builtin(check) : run(process.execPath, [path.join(__dirname, check.file)], check.timeout || 240000);
+    const r = check.kind === 'builtin' ? builtin(check) : run(process.execPath, [path.join(__dirname, check.file), ...(check.args || [])], check.timeout || 240000);
     const parsed = r.parsed || parseOutput(r.stdout + '\n' + r.stderr);
     let code = r.code === 0 && parsed.fail === 0 && parsed.errors.length === 0 && !(parsed.broken > 0) && !(parsed.pageErrors > 0) ? 0 : 1;
     let note = parsed.broken !== null && parsed.broken !== undefined
-      ? `Broken ${parsed.broken} · Ugly ${parsed.ugly} · 页面错误 ${parsed.pageErrors}`
+      ? `Broken ${parsed.broken} · Ugly ${parsed.ugly} · 页面错误 ${parsed.pageErrors}${parsed.total ? `（${parsed.total} 状态）` : ''}`
       : parsed.total ? `${parsed.pass}/${parsed.total} 断言${parsed.warn ? `（${parsed.warn} 警告）` : ''}${parsed.skip ? `（${parsed.skip} 跳过）` : ''}` : '';
     if (check.ratchet && parsed.grid !== null) {
       const base = previous && previous.grid !== null ? previous.grid : parsed.grid;
@@ -151,12 +156,12 @@ function builtin(check) {
   const ok = results.every((r) => r.ok);
   // 只有完整审计通过时才推进网格基线；--fast / --only 不覆盖完整报告，也不推进基线
   const gridBaseline = mode === 'full' && gridResult && gridResult.ok ? gridResult.grid : (previous && previous.grid !== null ? previous.grid : gridResult ? gridResult.grid : null);
-  const report = { startedAt, finishedAt: new Date().toISOString(), mode, ok, grid: gridBaseline, results };
+  const report = { startedAt, finishedAt: new Date().toISOString(), mode, dataMode: fullData ? 'full' : 'smoke', ok, grid: gridBaseline, results };
   fs.writeFileSync(reportJson, JSON.stringify(report, null, 2));
   const md = [
     '# Paymory 审计 · ' + startedAt.slice(0, 16).replace('T', ' ') ,
     '',
-    '模式：' + report.mode + '　结果：' + (ok ? '全绿' : '有失败') + (gridResult ? '　网格：' + gridResult.grid : ''),
+    '模式：' + report.mode + '　数据：' + report.dataMode + '　结果：' + (ok ? '全绿' : '有失败') + (gridResult ? '　网格：' + gridResult.grid : ''),
     '',
     '| 检查 | 结果 | 耗时 | 证据 |',
     '|---|---|---:|---|',

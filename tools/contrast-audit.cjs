@@ -45,5 +45,5 @@ for (const [fg, bg, label, vars] of pairs) {
   if (!ok) failed++;
   console.log((ok ? 'PASS ' : 'FAIL ') + label + ' ' + r.toFixed(2) + ':1  ' + vars[fg] + ' on ' + vars[bg]);
 }
-console.log((failed ? 'FAIL ' : 'PASS ') + pairs.length + ' 组对比度' + (failed ? '，' + failed + ' 组未达 4.5:1' : ''));
+console.log('SUMMARY ' + (failed ? 'FAIL ' : 'PASS ') + pairs.length + ' 组对比度' + (failed ? '，' + failed + ' 组未达 4.5:1' : ''));
 process.exitCode = failed ? 1 : 0;

@@ -31,7 +31,7 @@ body {
 .brand__logo b { font-size: 48px; font-weight: 400; line-height: 1.1; letter-spacing: .5px; }
 .brand__logo span { font-size: 17px; letter-spacing: 7px; color: var(--cream-2); }
 .brand__tl { margin-top: 16px; font-size: 17px; line-height: 1.9; color: var(--cream-2); }
-.brand__tips { margin-top: 28px; display: grid; gap: 12px; font-size: 14px; color: #8A7B65; }
+.brand__tips { margin-top: 28px; display: grid; gap: 12px; font-size: 14px; color: var(--cream-3); }
 .brand__tips li { display: flex; align-items: center; gap: 12px; }
 .brand__tips li::before { content: ""; flex: none; width: 22px; height: 7px; background: var(--tp, #F2D488); opacity: .9;
   -webkit-mask: var(--tape-mask) center / 100% 100% no-repeat; mask: var(--tape-mask) center / 100% 100% no-repeat; }
@@ -70,7 +70,7 @@ html:not(.is-ready) .screen { opacity: 0; }
   transition: transform var(--t4) var(--ease-sheet), border-radius var(--t4) var(--ease-sheet);
 }
 .screen[data-paper="line"] { --paper: #FAF5EA; }
-.screen[data-paper="kraft"] { --paper: #E9D8B3; --ink: #3A3024; --ink-2: #655741; --ink-3: #7C6A4E; --card: #FBF4E4; }
+.screen[data-paper="kraft"] { --paper: #E9D8B3; --ink: #3A3024; --ink-2: #655741; --muted-on-paper: #6B5B45; --ink-3: #6B5B45; --red: #A23B28; --red-soft: rgba(162,59,40,.16); --card: #FBF4E4; }
 /* 每一页自己带纸的底色和点阵。这样页面是不透明的，转场时滑进来的一页才能把旧的一页完全盖住 */
 .page { background-color: var(--paper); }
 .screen[data-paper="dot"] .page {
@@ -179,12 +179,12 @@ html:not(.is-ready) .screen { opacity: 0; }
 .brand__logo span { font-size: 16px; color: var(--gold); letter-spacing: .16em; }
 .brand__tl { margin: 28px 0 0; font-size: 26px; line-height: 1.65; letter-spacing: .01em; color: var(--cream); }
 .brand__tl strong { font-weight: 400; color: var(--gold); }
-.brand__desc { margin: 12px 0 0; font-size: 14px; line-height: 1.9; color: var(--cream3); }
+.brand__desc { margin: 12px 0 0; font-size: 14px; line-height: 1.9; color: var(--cream-3); }
 .brand__index { margin-top: 32px; border-top: 1px solid var(--nline); }
 .brand__index button {
   position: relative; display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px;
   width: 100%; min-height: 56px; padding: 8px 4px; border-bottom: 1px solid var(--nline);
-  background: transparent; color: var(--cream3); text-align: left;
+  background: transparent; color: var(--cream-3); text-align: left;
   transition: color var(--t1) var(--ease-io), transform var(--t2) var(--ease-out), background-color var(--t1) var(--ease-io);
 }
 .brand__index button::before { content: ""; position: absolute; left: -16px; top: 15px; bottom: 15px; width: 2px; background: var(--red); transform: scaleY(0); transition: transform var(--t2) var(--ease-out); }
@@ -213,7 +213,7 @@ html:not(.is-ready) .screen { opacity: 0; }
   transition: transform var(--t3) var(--ease-spring), filter var(--t1) var(--ease-io);
 }
 .desk-slip::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; width: 1px; background: rgba(230,198,132,.32); }
-.desk-slip span { display: block; color: var(--gold2); font-size: 10px; }
+.desk-slip span { display: block; color: var(--gold-2); font-size: 10px; }
 .desk-slip b { display: block; margin-top: 24px; font-size: 19px; font-weight: 400; line-height: 1.65; }
 .desk-slip i { display: block; margin-top: 20px; color: var(--gold); font-size: 12px; font-style: normal; }
 html:not(.is-ready) .brand, html:not(.is-ready) .desk { opacity: 0; }
@@ -230,7 +230,7 @@ html:not(.is-ready) .brand, html:not(.is-ready) .desk { opacity: 0; }
 .compose { background-color: #F9F1E1; border-color: rgba(181,67,47,.38); box-shadow: 0 4px 0 rgba(181,67,47,.07), 0 10px 20px rgba(67,42,24,.14); }
 .scroll-progress {
   position: absolute; z-index: 6; right: 7px; bottom: 92px; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  width: 20px; color: var(--gold2); pointer-events: none; font: 10px/1 var(--font-num); font-variant-numeric: tabular-nums;
+  width: 20px; color: var(--gold-2); pointer-events: none; font: 10px/1 var(--font-num); font-variant-numeric: tabular-nums;
 }
 .scroll-progress[hidden] { display: none !important; }
 .scroll-progress > i { position: relative; display: block; width: 1px; height: 64px; background: rgba(230,198,132,.2); overflow: hidden; }
@@ -244,7 +244,7 @@ html:not(.is-ready) .brand, html:not(.is-ready) .desk { opacity: 0; }
 .mcard__pager button:last-child svg { transform: rotate(180deg); }
 .mcard__pager button svg { width: 18px; height: 18px; }
 .mcard__pager > span { color: var(--cream); font: 12px/1 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: .08em; }
-.mcard__hint { margin: 8px 0 0; text-align: center; font-size: 11px; color: var(--cream3); }
+.mcard__hint { margin: 8px 0 0; text-align: center; font-size: 11px; color: var(--cream-3); }
 @media (max-width: 1180px) {
   .stage { grid-template-columns: 280px 390px; gap: 56px; }
   .desk-slip { display: none; }

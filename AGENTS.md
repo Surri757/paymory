@@ -18,7 +18,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - 桌面是“深色桌面上摆一台手机”的展台，带展台导航、桌面照片和指针光照；≤560px 去掉展台，整屏就是本子。
 - 主标签：本子 / 档案夹 / 回望 / 扉页；标签栏正中“贴一张”。另有课后天台 / 交班以后 / 城市书房三处净土，从扉页或展台进入。
 - 字体：霞鹜文楷（97 个 unicode-range 切片，在 `fonts/lxgw/`），大数字用 Noto Serif SC 600 拉丁切片。不引外部字体。
-- 颜色只从 `tokens.css` 取：墨三档、朱砂 `--red #B5432F`、纸、墨夜的金与奶白。淡墨 `--ink-3 #86765F` 用在要读的小字上，纸上对比度约 3.9:1，不要再调淡。
+- 颜色只从 `tokens.css` 取：墨三档、朱砂 `--red #B5432F`、纸、墨夜的金与奶白。淡墨 `--muted-on-paper / --ink-3 #7A6A52` 用于要读的小字，纸上对比度 ≥ 4.5:1；牛皮纸用更深的 `#6B5B45` 与朱砂 `#A23B28`；墨夜淡奶白 `--cream-3 #9A8A70`。不要为了“更淡”破坏对比度，`tools/contrast-audit.cjs` 是硬闸门。
 - 全部是演示数据，在 `js/data.js` 的 `PM.store` 里，“今天”取当天，不落库。`tools/break-ui.cjs` 靠 data.js 里的 `__PAYMORY_FIXTURE_ANCHOR__` 注入最坏数据；不要删那行锚点。
 
 ## 转场与入场的硬规矩
@@ -32,6 +32,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 6. **sheet 判速按最近 100ms 的采样算平均速度**；最后一次移动过去 80ms 以上按停住处理。只看最后一次移动的瞬时速度，“拖一下、停住、再松手”会被当成甩。
 7. **world 转场**（三处净土之间）：根页面按方向换章，场景窗 `world-scene` 与导航 `world-tabs` 各自连续过渡；不用整页模糊；快速连切停在最后选择。离开页面要清理计时器与声音。
 8. **步进器的边界**：Chromium 的步进帧可以判断转场视觉；Playwright WebKit 的截图捕不到转场伪元素（2026-12-01 四组对照实测），只能验最终状态与动画存在性。WebKit 转场中的观感必须真机看，不能拿它的步进帧改产品。
+9. **模态框**：sheet / 记忆卡 / 分享卡统一走 `M.modal`：打开后背景 `.stack` inert、焦点移到对话框容器、Tab 限制在框内，关闭后归还焦点。不要绕过它直接 `hidden = false`。
 
 ## 动效参数（当前值）
 - **按下**：`.is-down` 由 pointerdown/up 事件委托管理，勿用 `:active`。120ms `--ease-io`；便签和拍立得 scale .96 + 摆正 + `brightness(.94)` + 影子收到 .06，小件 scale .94。**松手** 350ms `--ease-spring` 回弹。写在悬停媒体查询外面。
@@ -58,7 +59,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | 网页版正式编码阶段 | `frontend-design` | 先过“AI 味特征清单”；红笔色用朱砂 #B5432F，勿回退陶土橘 |
 | 动效/转场设计或审查 | `ios-hig-design` + `apple-design` + `animation-vocabulary`；审查用 `review-animations` / `improve-animations` | 44pt 触控、返回写上一页名、sheet 可下滑、安全区；`design-mobile-apps` 是付费 API 封装，用不上 |
 | 最坏数据 / 空状态 / 长文本压力测试 | `break-ui` | 只换数据不换组件；先报告再修；fixture 留在 `tools/fixtures/` |
-| 无障碍、焦点、语义、对比度 | `a11y-debugging` | Chrome DevTools / Lighthouse；自动检查之外要看无障碍树和键盘路径 |
+| 无障碍、焦点、语义、对比度 | `a11y-debugging` | `tools/a11y-web.cjs` 是永久闸门：11 个状态的 axe 规则 + 模态框焦点/背景隔离；`contrast-audit` 与 `css-vars-audit` 在静态阶段拦颜色和变量回退 |
 | 用户提出设计纠正 | `learn-taste` 的规矩 | 只收用户表达过的口味；原因没给就标“推断”等确认；能写成检查就不只写句子 |
 | 任何网页界面做完，交付或提交前 | `tools/` 自检脚本 | 截图 → 用 Read 看图 → 修 → 重跑。动效只认 Chromium 步进器的帧 |
 | 部署上线阶段 | `zcode-site:site-deploy` | 网页版发布 |
@@ -70,7 +71,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 | 命令 | 做什么 |
 |---|---|
-| `node tools/audit-all.cjs` | **总入口**：全部检查；`--fast` 只跑静态与功能断言；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/audit-all.cjs` | **总入口**：全部检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
 | `node tools/break-ui.cjs` | 四组最坏数据 × 三档宽度，含滚屏、单档案回望与实际保存；Broken 或页面错误即失败（总入口给它 600s） |
 | `node tools/webkit-web.cjs` | Playwright WebKit 冒烟：四主标签、三处净土、记忆卡、sheet、减少动态、转场最终状态 |
 | `node tools/shots-web.cjs` | 23 张桌面整页截图 |
@@ -82,6 +83,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | `node tools/grid-audit.cjs` | 间距报告；总入口做“不得比上次更差”的棘轮 |
 | `node tools/icon-audit.cjs` | 12 个界面图标逐一匹配 Lucide 1.85.0，许可证与包装属性完整 |
 | `node tools/a11y-web.cjs` | 10 个页面状态的 axe 规则 + 模态框焦点/背景隔离；critical/serious 即失败 |
+| `node tools/css-vars-audit.cjs` | 所有无 fallback 的 `var(--name)` 引用必须有定义；可选变量允许 fallback |
 | `node tools/contrast-audit.cjs` | 纸、卡纸、牛皮纸、墨夜的令牌对比度必须 ≥ 4.5:1 |
 
 - 子脚本统一用 `L.finish(errors)`，控制台错误必须变成非零退出码。

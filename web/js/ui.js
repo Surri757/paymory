@@ -93,12 +93,12 @@ PM.ui = (function () {
     const a = S.getArchive(m.archive);
     const kind = m.kind || (m.amount ? 'receipt' : 'line');
     const stag = i < 7 ? `;--i:${i}` : '';
-    return `<article class="card note note--${kind} pressable reveal" data-id="${m.id}" role="button" tabindex="0"
+    return `<div class="card note note--${kind} pressable reveal" data-id="${m.id}" role="button" tabindex="0"
         aria-labelledby="what-${m.id}" style="--r:${rot(m.id).toFixed(2)}deg${stag}">
       ${tape(m.archive, hash(m.id) % 3)}
       <span class="card__sh"></span>
       <div class="card__paper">${noteBody(m, a)}</div>
-    </article>`;
+    </div>`;
   }
 
   /* ---------- 本子 ---------- */

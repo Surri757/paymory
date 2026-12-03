@@ -66,7 +66,7 @@
 .rv-ticket__h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 8px; font-size: 15px;
   border-bottom: 1px dashed rgba(59, 50, 40, .32); }
 .rv-ticket__h > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.rv-ticket__h span { flex: none; font-size: 12px; color: #86765F; }
+.rv-ticket__h span { flex: none; font-size: 12px; color: var(--muted-on-paper); }
 .rv-ticket__r { display: flex; justify-content: space-between; font-size: 14px; line-height: 2.05; font-variant-numeric: tabular-nums; opacity: 0; }
 .rv-ticket__r > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rv-ticket__r > span:last-child { flex: none; padding-left: 12px; }
@@ -74,7 +74,7 @@
 .rv-ticket__t { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 10px; font-size: 16px;
   border-top: 1.5px solid rgba(59, 50, 40, .62); }
 .rv-ticket__t .cnt { color: #3B3228; font-size: 24px; }
-.rv-ticket__f { margin-top: 6px; font-size: 12px; color: #86765F; }
+.rv-ticket__f { margin-top: 6px; font-size: 12px; color: var(--muted-on-paper); }
 
 /* 去向：100 个墨点，每个点是一块钱里的百分之一 */
 .dots100 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 9px; width: 100%; margin: 4px 0 20px; }

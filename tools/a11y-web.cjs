@@ -8,7 +8,7 @@ const path = require('node:path');
 const URL = 'http://127.0.0.1:8377/web/index.html';
 const OUT = path.join(__dirname, 'out', 'a11y');
 const AXE = path.join(__dirname, 'vendor', 'axe-core', 'axe.min.js');
-const STATES = ['home', 'archives', 'review', 'detail', 'memory', 'sheet', 'me', 'youth', 'worker', 'office'];
+const STATES = ['home', 'archives', 'review', 'detail', 'memory', 'sheet', 'poster', 'me', 'youth', 'worker', 'office'];
 
 async function ready(page) {
   await page.waitForFunction(() => document.documentElement.classList.contains('is-ready'), null, { timeout: 8000 });
@@ -42,6 +42,16 @@ async function navigate(page, state) {
     await page.locator('[data-compose]').click();
     await page.waitForSelector('#screen.is-sheet #sheet:not([hidden])', { state: 'visible', timeout: 6000 });
     await page.waitForTimeout(650);
+    return;
+  }
+  if (state === 'poster') {
+    await tab(page, 'review', '.page--night');
+    await page.evaluate(() => { const a = document.getElementById('app'); a.scrollTop = a.scrollHeight; });
+    await page.waitForTimeout(500);
+    await page.locator('[data-poster="all"]').click();
+    await page.waitForSelector('#pveil:not([hidden])', { state: 'visible', timeout: 10000 });
+    await page.waitForFunction(() => document.getElementById('posterImg').naturalWidth > 0, null, { timeout: 10000 });
+    await page.waitForTimeout(500);
     return;
   }
   if (['youth', 'worker', 'office'].includes(state)) {

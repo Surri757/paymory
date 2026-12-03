@@ -33,6 +33,51 @@ PM.motion = (function () {
   M.name = (el, n) => { if (el) el.style.viewTransitionName = n; };
   M.unname = (el) => { if (el) el.style.viewTransitionName = ''; };
 
+  /* ================= 模态框焦点管理 =================
+     sheet / 记忆卡 / 分享卡共用：打开后背景 inert、焦点移入、Tab 限制在框内，关闭后归还焦点。
+     焦点延后一帧再动，避免程序化焦点环被拍进 View Transition 的快照 */
+  const modals = [];
+  const focusables = (root) => [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((el) => el.getClientRects().length && !el.closest('[inert]'));
+  const modalTarget = (m) => m.focus || m.el;
+  M.modal = {
+    open(el, opts) {
+      if (!el || modals.some((m) => m.el === el)) return;
+      const top = modals[modals.length - 1];
+      if (top) top.el.inert = true;
+      modals.push({ el, focus: opts && opts.focus, returnFocus: (opts && opts.returnFocus) || document.activeElement });
+      const stack = doc.querySelector('.stack');
+      if (stack) stack.inert = true;
+      setTimeout(() => { const m = modals[modals.length - 1]; if (m && m.el === el) modalTarget(m).focus(); }, 60);
+    },
+    close(el) {
+      const i = modals.findIndex((m) => m.el === el);
+      if (i < 0) return;
+      const [m] = modals.splice(i, 1);
+      m.el.inert = false;
+      const top = modals[modals.length - 1];
+      if (top) {
+        top.el.inert = false;
+        setTimeout(() => modalTarget(top).focus(), 60);
+      } else {
+        const stack = doc.querySelector('.stack');
+        if (stack) stack.inert = false;
+        const back = m.returnFocus;
+        setTimeout(() => { if (back && back.isConnected && !back.closest('[inert]')) back.focus(); }, 60);
+      }
+    },
+  };
+  doc.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !modals.length) return;
+    const top = modals[modals.length - 1];
+    const list = focusables(top.el);
+    if (!list.length) { e.preventDefault(); top.el.focus(); return; }
+    const first = list[0], last = list[list.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === top.el || !top.el.contains(active))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (active === last || !top.el.contains(active))) { e.preventDefault(); first.focus(); }
+  });
+
   /** 把一次 DOM 更新包进 View Transition。type 写到 <html data-vt>，CSS 按它挑转场 */
   let live = false;   // 最近一次 vt 是不是真的走了转场（不支持或系统设了"减少动态效果"时直接更新）
   M.vt = function (type, update) {
@@ -163,6 +208,7 @@ PM.motion = (function () {
   /** 记忆卡没经过 closeMemory 就被关掉时（比如点"翻开档案"）调用：归还藏起来的便签、撤掉卡面的名字 */
   M.resetMemory = function () {
     const card = $('mcard');
+    if (!card.hidden) M.modal.close(card);
     M.unname(card.querySelector('.mcard__note'));
     if (stash) { stash.style.visibility = ''; M.unname(stash); stash = null; }
   };
@@ -183,6 +229,7 @@ PM.motion = (function () {
     M.vt('card', () => {
       $('veil').hidden = false;
       card.hidden = false;
+      M.modal.open(card, { returnFocus: el });
       M.name(card.querySelector('.mcard__note'), 'mcard');
       if (el) { M.unname(el); el.style.visibility = 'hidden'; stash = el; }
     }).then(() => {
@@ -233,6 +280,7 @@ PM.motion = (function () {
         void target.offsetWidth;
       }
     }).then(() => {
+      M.modal.close(card);
       if (!target) return;
       M.unname(target);
       target.style.transition = '';
@@ -252,6 +300,7 @@ PM.motion = (function () {
     el.hidden = false;
     void el.offsetWidth;                      // 先按"在屏幕外"的样式排一帧，接下来的位移才有起点
     $('screen').classList.add('is-sheet');
+    M.modal.open(el, { returnFocus: doc.querySelector('[data-compose]') });
   };
 
   M.closeSheet = function () {
@@ -260,7 +309,9 @@ PM.motion = (function () {
     if (!screen.classList.contains('is-sheet')) return;
     screen.classList.remove('is-sheet');      // 类一移除，transition 换成 300ms 加速曲线，从当前位置滑出
     el.style.transform = '';
-    hideTimer = setTimeout(() => { if (!screen.classList.contains('is-sheet')) el.hidden = true; }, 360);
+    hideTimer = setTimeout(() => {
+      if (!screen.classList.contains('is-sheet')) { el.hidden = true; M.modal.close(el); }
+    }, 360);
   };
 
   M.initSheet = function () {

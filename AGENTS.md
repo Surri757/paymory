@@ -10,6 +10,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 - 学习 → 调研 → 规划 → 执行 → 测试 → 审查 → 反思与精化 → 交付。
 - 用户提出口味纠正 → 立刻走学习步骤；审计变红 → 先修回归。
+- **每轮规划前固定做能力扫描**（skill 库 / MCP / 插件），按 `docs/iterate.md` v2 的四项表记录用途与不用原因；执行时真用上并留下产物，交付时如实记账。不假装用了，也不为了凑数调无关工具。
 - 每轮结束拍私有快照，父节点指向上一轮快照；**不自动提交、不自动推送**。
 - 本会话没有 CreateWorkflow / CronCreate，不要假装有后台定时。跨会话靠本文件和 `AGENTS.md` 的触发点续跑。
 
@@ -17,7 +18,8 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - `index.html` 依次加载 `css/tokens → base → parts → journal → night → sanctuary → motion`，`js/data → stickers → ui → motion → sanctuary → main`。classic script + 全局 `PM` 命名空间。
 - 桌面是“深色桌面上摆一台手机”的展台，带展台导航、桌面照片和指针光照；≤560px 去掉展台，整屏就是本子。
 - 主标签：本子 / 档案夹 / 回望 / 扉页；标签栏正中“贴一张”。另有课后天台 / 交班以后 / 城市书房三处净土，从扉页或展台进入。
-- 字体：霞鹜文楷（97 个 unicode-range 切片，在 `fonts/lxgw/`），大数字用 Noto Serif SC 600 拉丁切片。不引外部字体。
+- 字体：霞鹜文楷（97 个 unicode-range 切片，在 `fonts/lxgw/`），大数字用 Noto Serif SC 600 拉丁切片。不引外部字体。字体 CSS 用 `index.html` 里的 `<link>` 先于 `tokens.css` 加载，**不要改回 `@import`**（会多一个串行来回）。启动时纸和照片先显，字由 `is-font-wait` 藏到字体加载或 1.5s 超时。
+- 图片：原图在 `web/img/`，五档缩略图在 `web/img/thumb/`（96 / 192 / 240 / 320 / 480），由 `tools/img-thumbs.cjs` 生成，`thumb/manifest.json` 记录源图哈希与档位字节；小头像、小拍立得、贴纸册用 `PM.ui.img(src, alt, lazy, [1x, 2x])`（也接受单数字，自动配 `w*2`），便签里的大拍立得和档案封面继续用原图。新增照片后跑 `node tools/img-thumbs.cjs` 再 `--check`。
 - 颜色只从 `tokens.css` 取：墨三档、朱砂 `--red #B5432F`、纸、墨夜的金与奶白。淡墨 `--muted-on-paper / --ink-3 #7A6A52` 用于要读的小字，纸上对比度 ≥ 4.5:1；牛皮纸用更深的 `#6B5B45` 与朱砂 `#A23B28`；墨夜淡奶白 `--cream-3 #9A8A70`。不要为了“更淡”破坏对比度，`tools/contrast-audit.cjs` 是硬闸门。
 - 全部是演示数据，在 `js/data.js` 的 `PM.store` 里，“今天”取当天，不落库。`tools/break-ui.cjs` 靠 data.js 里的 `__PAYMORY_FIXTURE_ANCHOR__` 注入最坏数据；不要删那行锚点。
 
@@ -33,11 +35,12 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 7. **world 转场**（三处净土之间）：根页面按方向换章，场景窗 `world-scene` 与导航 `world-tabs` 各自连续过渡；不用整页模糊；快速连切停在最后选择。离开页面要清理计时器与声音。
 8. **步进器的边界**：Chromium 的步进帧可以判断转场视觉；Playwright WebKit 的截图捕不到转场伪元素（2026-12-01 四组对照实测），只能验最终状态与动画存在性。WebKit 转场中的观感必须真机看，不能拿它的步进帧改产品。
 9. **模态框**：sheet / 记忆卡 / 分享卡统一走 `M.modal`：打开后背景 `.stack` inert、焦点移到对话框容器、Tab 限制在框内，关闭后归还焦点。不要绕过它直接 `hidden = false`。
+10. **启动显形分两段，别为了字体把整页藏住。** `boot()` 立刻加 `is-ready`，纸、照片、胶带先出来；`.screen/.brand/.desk` 加 `is-font-wait`（`-webkit-text-fill-color: transparent`），`doc.fonts.load` 完成或 1.5s 超时后再加 `fonts-ready` 并拿掉它。`fitStage()` 必须在 boot 最前面（只读 innerWidth/innerHeight），不能在 DOM 变更后写 `<html>` 的 `--fit` 触发整树强制回流。改这段先跑 `node tools/fonts-reveal.cjs`。**Playwright `page.screenshot()` 会等 `document.fonts.ready`，拍不到“字藏着”的中间态；这类跨时段证据用 CDP `Page.captureScreenshot`。**
 
 ## 动效参数（当前值）
 - **按下**：`.is-down` 由 pointerdown/up 事件委托管理，勿用 `:active`。120ms `--ease-io`；便签和拍立得 scale .96 + 摆正 + `brightness(.94)` + 影子收到 .06，小件 scale .94。**松手** 350ms `--ease-spring` 回弹。写在悬停媒体查询外面。
 - **悬停**（仅 `hover: hover` 且 `pointer: fine`）：摆正、上浮 3px、影子 .44 变大变软，240ms `--ease-out`。
-- **入场**：`noteIn` 500ms `--ease-out`，stagger 34ms；拍立得 `develop` 1.05s；红笔圈 `draw` 延迟 .55s。
+- **入场**：`noteIn` 500ms `--ease-out`，stagger 34ms；拍立得 `develop` 1.05s；红笔圈 `draw` 延迟 .55s。首次加载 `.screen` 的 320ms 淡入沿用现值；字体显形是一次状态切换，不另加动画。
 - **转场**：`tab` / `filter` / `paper` 240ms；`mood` 500ms，旧页虚化压暗再散开，新页晚 120ms 透出；`push` / `pop` 350ms，新页从右盖入、左缘带投影，旧页左让 26%；`open` / `close` 350ms，hero 组 .46s；`card` / `card-out` mcard 组 .44s；`memory-next` / `memory-prev` 350ms，卡面出、下一张进；`world` .46s。
 - **记忆卡手势**：横滑超过 64px 或速度 > .55px/ms 切上一张/下一张；下滑超过 88px 或速度 > .55px/ms 收回。档案封面横滑阈值 56px。
 - **sheet**：500ms `--ease-sheet` 弹出，300ms 加速收起；拖拽超过高度三成或甩得够快（> .5px/ms）收起。
@@ -46,6 +49,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - 四档时长 `--t1..t4` = 120 / 240 / 350 / 500ms；曲线 `--ease-out / in / io / spring / sheet`。
 - **降级**：`prefers-reduced-motion` 时全部动画 .001ms，不走 View Transition。
 - 动的只有 transform 和 opacity，两处有意的例外：按下的 brightness、墨夜转场里快照的 blur。低端安卓真机帧率仍未测。
+- **屏外跳过布局**：只用 `.day + .day { content-visibility: auto; contain-intrinsic-size: auto … }`，左右各留 8px 防倾斜被 paint 包含裁掉；**不能加到带 `view-transition-name` 的元素或其命名子树上**。记忆卡开/收时 `motion.js` 给来源 `.day` 加 `is-mcard-source` 临时恢复 `visible`，转场后移除；`motion-v2.cjs` 第 18/19 组步进帧验这件事。滚动条尺寸变化与真机帧率仍需 B11 验证。
 
 ## 技能自动触发表（按阶段自动调用，无需用户指示）
 
@@ -56,6 +60,9 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | 写 README / 文案 / 文档时 | `unslop`（写作版） | 去 AI 文风（无感叹号、无空洞词、无套话结论） |
 | 真正的带坐标轴图表 | `echarts` | 回望页目前不用它：数据图形是 CSS/SVG 手画的。只有要上带坐标轴的图才引入；本地库在 `prototype/echarts.min.js`，勿走 CDN |
 | 任何界面/动效设计 | `animation-vocabulary` + `animation-performance` | ease-out、短时长、stagger、只动 transform/opacity；与参数表冲突时以参数表为准 |
+| 性能 / 字体加载 / 渲染时机 | `animation-performance` + chrome-devtools MCP + `tools/perf-web.cjs` | 先指原因（字节、连接排队、强制回流、光栅）再改；不靠撒 `will-change`；基线在 `tools/perf-baseline.json`，`--gpu` 看真实帧间隔 |
+| 新增或替换照片 | `tools/img-thumbs.cjs` + `--check` | 生成五档缩略图与新鲜度清单，模板按显示尺寸用 `PM.ui.img(..., [1x, 2x])`；原图不动 |
+| 改启动 / 字体显形 | `tools/fonts-reveal.cjs` | CDP 真实帧的像素合同；慢字体、超时、即时三组 |
 | 网页版正式编码阶段 | `frontend-design` | 先过“AI 味特征清单”；红笔色用朱砂 #B5432F，勿回退陶土橘 |
 | 动效/转场设计或审查 | `ios-hig-design` + `apple-design` + `animation-vocabulary`；审查用 `review-animations` / `improve-animations` | 44pt 触控、返回写上一页名、sheet 可下滑、安全区；`design-mobile-apps` 是付费 API 封装，用不上 |
 | 最坏数据 / 空状态 / 长文本压力测试 | `break-ui` | 只换数据不换组件；先报告再修；fixture 留在 `tools/fixtures/` |
@@ -71,28 +78,33 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 | 命令 | 做什么 |
 |---|---|
-| `node tools/audit-all.cjs` | **总入口**：全部检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/audit-all.cjs` | **总入口**：全部 22 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/perf-web.cjs` | H2 + 文本压缩 + 4x CPU + Slow 4G，三次冷加载取中位数；量 LCP/CLS/长任务/字节/字体切片/交互；和 `tools/perf-baseline.json` 比。`--gpu --tag=gpu` 看 GPU 帧间隔，`--update` 只在有意的性能改动后刷新基线 |
+| `node tools/fonts-reveal.cjs` | CDP 真实帧验“纸先出、字等字体”：慢字体 / 1.5s 超时 / 即时三组，标题区域按像素查墨 |
+| `node tools/img-thumbs.cjs` | 生成 `web/img/thumb/` 五档缩略图与 `manifest.json`；`--check` 查完整性、源图哈希与字节新鲜度，进静态闸门 |
 | `node tools/break-ui.cjs` | 四组最坏数据 × 三档宽度，含滚屏、单档案回望与实际保存；Broken 或页面错误即失败（总入口给它 600s） |
 | `node tools/webkit-web.cjs` | Playwright WebKit 冒烟：四主标签、三处净土、记忆卡、sheet、减少动态、转场最终状态 |
 | `node tools/shots-web.cjs` | 23 张桌面整页截图 |
 | `node tools/shots-mobile.cjs` | 6 张手机全屏截图 |
-| `node tools/motion-web.cjs` / `motion-v2.cjs` | Chromium 确定性逐帧 |
+| `node tools/motion-web.cjs` / `motion-v2.cjs` | Chromium 确定性逐帧；v2 还验屏外 `.day` 里记忆卡的开/收（来源段临时 `is-mcard-source`） |
 | `node tools/sanctuary-web.cjs` / `sanctuary-motion.cjs` | 三处净土功能断言与逐帧 |
 | `node tools/interaction-web.cjs` / `touch-mobile.cjs` | 交互断言 / CDP 真实触摸 |
 | `node tools/poster-test.cjs` | 分享卡片全流程并导出原图 |
 | `node tools/grid-audit.cjs` | 间距报告；总入口做“不得比上次更差”的棘轮 |
 | `node tools/icon-audit.cjs` | 12 个界面图标逐一匹配 Lucide 1.85.0，许可证与包装属性完整 |
-| `node tools/a11y-web.cjs` | 10 个页面状态的 axe 规则 + 模态框焦点/背景隔离；critical/serious 即失败 |
+| `node tools/a11y-web.cjs` | 11 个页面状态的 axe 规则 + 模态框焦点/背景隔离；critical/serious 即失败 |
 | `node tools/css-vars-audit.cjs` | 所有无 fallback 的 `var(--name)` 引用必须有定义；可选变量允许 fallback |
 | `node tools/contrast-audit.cjs` | 纸、卡纸、牛皮纸、墨夜的令牌对比度必须 ≥ 4.5:1 |
 
 - 子脚本统一用 `L.finish(errors)`，控制台错误必须变成非零退出码。
 - **动效验收只用 Chromium 步进器**。连拍截图和 CDP screencast 在 View Transition 期间都不可靠。WebKit 的边界见硬规矩第 8 条。
-- `tools/lib.cjs` 支持 `engine: 'chromium' | 'webkit' | 'firefox'`；CDP 相关脚本只能跑 Chromium。
+- **截图工具会改变时序**：Playwright `page.screenshot()` 等 `document.fonts.ready`，不能用来拍字体加载中的显形；headless 软件光栅会把首帧拖长，帧间隔用 `--gpu` 有头复测。真实手机仍归 B11。
+- `tools/lib.cjs` 支持 `engine: 'chromium' | 'webkit' | 'firefox'` 与 `headless`；CDP 相关脚本只能跑 Chromium。
 
 ## 约定
 - 金额、日期、时间一律 `tabular-nums`；月和日都补零（`03.03`）。
 - 间距走 4px 网格；小控件内部允许 2px 微调，恰好居中的奇数值保留。
+- 图片尺寸跟着显示走：24–44px 的圆头像用 96/192，104–180px 的小拍立得用 192/320 或 240/480，125–240px 的小背照用 240/480；便签大拍立得和档案封面用原图。`srcset` 两档都必须是实际生成的资源，传错档位由 `PM.ui.img` 回退原图，不能产生 404；`--check` 还会抓源图已变但缩略图过期。
 - 界面禁止 emoji 当图标（贴纸是 SVG 插画，不是 emoji）。`PM.ui.icon` 统一使用 Lucide 1.85.0（许可证在 `web/js/LUCIDE-LICENSE.txt`），尺寸与 1.7 笔画沿用项目约定；不要混回自绘 SVG。状态栏系统图标、贴纸与手绘圈线不属于图标集。
 - 源码一律用 Write / Edit 写，Bash 写源码会被 Mimosa 钩子拦。
 - 账单 CSV 解析参考开源：KeepAccounts_v2.0、alipay2moneywiz。

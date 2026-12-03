@@ -100,7 +100,7 @@ PM.sanctuary = (function () {
       const m = S.getMemory(p.memory);
       const a = S.getArchive(m.archive);
       const on = p.id === selected[world];
-      if (world === 'youth') return `<button class="youth-shot pressable${on ? ' is-on' : ''}" data-world-pick="${p.id}" aria-pressed="${on}"><img src="${m.photo || a.img}" alt="" loading="lazy" decoding="async"><span>${p.label}</span><small>${p.sub}</small></button>`;
+      if (world === 'youth') return `<button class="youth-shot pressable${on ? ' is-on' : ''}" data-world-pick="${p.id}" aria-pressed="${on}">${U.img(m.photo || a.img, '', true, [192, 320])}<span>${p.label}</span><small>${p.sub}</small></button>`;
       if (world === 'worker') return `<button class="pressable${on ? ' is-on' : ''}" data-world-pick="${p.id}" aria-pressed="${on}"><span>${p.day}</span><b>${p.label}</b><i aria-hidden="true"></i></button>`;
       return `<button class="pressable${on ? ' is-on' : ''}" data-world-pick="${p.id}" aria-pressed="${on}" style="--book:${a.tape}"><span>${p.label}</span><i>${esc(a.name)}</i></button>`;
     }).join('');

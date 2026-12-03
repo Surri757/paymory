@@ -32,10 +32,12 @@ function findChrome() {
 
 /** 打开页面并收集控制台错误。engine 可选 chromium / webkit / firefox；后两者用 Playwright 对应内核，不能用 CDP */
 async function open(url, opts = {}) {
-  const { width = 390, height = 844, mobile = true, scale = 2, engine = 'chromium' } = opts;
+  const { width = 390, height = 844, mobile = true, scale = 2, engine = 'chromium', headless = true } = opts;
   const api = ENGINES[engine];
   if (!api) throw new Error('unknown engine: ' + engine);
-  const browser = await api.launch(engine === 'chromium' ? { executablePath: findChrome() } : {});
+  // headless: false 走 GPU 光栅（窗口放到屏幕外）：首帧和滚动的帧间隔才像真机；软件光栅会把首帧拖到一秒以上
+  const launchOpts = engine === 'chromium' ? { executablePath: findChrome(), headless, args: headless ? [] : ['--window-position=-2400,-2400', `--window-size=${width + 20},${height + 120}`] } : { headless };
+  const browser = await api.launch(launchOpts);
   const ctx = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: scale,
@@ -256,4 +258,4 @@ function finish(errors) {
   }
 }
 
-module.exports = { open, recorder, burst, sheet, shot, grid, pick, center, rect, installStepper, ENGINES, finish };
+module.exports = { open, recorder, burst, sheet, shot, grid, pick, center, rect, installStepper, ENGINES, findChrome, finish };

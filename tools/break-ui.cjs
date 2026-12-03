@@ -76,7 +76,7 @@ async function inspect(page) {
     let expectedMissing = 0;
     for (const img of root.querySelectorAll('img')) {
       if (img.complete && img.naturalWidth === 0) {
-        if ((img.getAttribute('src') || '').includes('does-not-exist.jpg')) expectedMissing++;
+        if (/does-not-exist(?:-\d+)?\.jpg/.test(img.getAttribute('src') || '')) expectedMissing++;
         else add('Ugly', 'broken-image', img, img.getAttribute('src'));
       }
     }
@@ -185,7 +185,7 @@ async function goTab(page, name) {
         const issues = await inspect(page).catch((e) => [{ severity: 'Broken', kind: 'inspect-failed', selector: '', detail: e.message }]);
         const expectedMissing = issues.expectedMissing || 0;
         // fixture 故意缺图；这种 404 是测试数据的一部分，不算应用错误。其他 404 仍然算。
-        const errors = s.errors.filter((e) => !(/404/.test(e) && /does-not-exist\.jpg/.test(e)));
+        const errors = s.errors.filter((e) => !(/404/.test(e) && /does-not-exist(?:-\d+)?\.jpg/.test(e)));
         const broken = issues.filter((i) => i.severity === 'Broken').length + errors.length;
         const ugly = issues.filter((i) => i.severity === 'Ugly').length;
         const file = skipped ? null : path.join(OUT, scenario + '-' + width + '-' + state + '.png');

@@ -213,14 +213,24 @@ PM.motion = (function () {
     if (stash) { stash.style.visibility = ''; M.unname(stash); stash = null; }
   };
 
+  // content-visibility 的 .day 不能直接包着参与转场的命名元素：临时把来源那天恢复成 visible，转场结束再放开
+  const pinDay = (el) => {
+    const day = el && el.closest('.day');
+    if (day) day.classList.add('is-mcard-source');
+    return day;
+  };
+  const unpinDay = (day) => { if (day) day.classList.remove('is-mcard-source'); };
+
   M.openMemory = function (id, el) {
     const card = $('mcard');
     if (!card.hidden) return;
     M.hap(10);
     M.resetMemory();
     card.innerHTML = PM.ui.memoryCard(PM.store.getMemory(id));
+    let sourceDay = null;
     if (el) {
       // 转场前先把便签摆正（关掉过渡，立即生效），快照才不会带着倾斜去变形
+      sourceDay = pinDay(el);
       el.style.transition = 'none';
       el.style.setProperty('--r', '0deg');
       M.name(el, 'mcard');
@@ -233,6 +243,7 @@ PM.motion = (function () {
       M.name(card.querySelector('.mcard__note'), 'mcard');
       if (el) { M.unname(el); el.style.visibility = 'hidden'; stash = el; }
     }).then(() => {
+      unpinDay(sourceDay);
       if (!el) return;
       el.style.transition = '';
       void el.offsetWidth;
@@ -267,6 +278,7 @@ PM.motion = (function () {
     const holder = card.querySelector('[data-id]');
     const id = holder ? holder.dataset.id : '';
     let target = null;
+    let targetDay = null;
     M.vt('card-out', () => {
       M.unname(card.querySelector('.mcard__note'));
       $('veil').hidden = true;
@@ -274,6 +286,7 @@ PM.motion = (function () {
       if (stash) { stash.style.visibility = ''; M.unname(stash); stash = null; }
       target = PM.main.findCard(id);
       if (target) {
+        targetDay = pinDay(target);
         target.style.transition = 'none';
         target.style.setProperty('--r', '0deg');
         M.name(target, 'mcard');
@@ -281,6 +294,7 @@ PM.motion = (function () {
       }
     }).then(() => {
       M.modal.close(card);
+      unpinDay(targetDay);
       if (!target) return;
       M.unname(target);
       target.style.transition = '';

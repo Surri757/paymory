@@ -1,5 +1,6 @@
-// 第二轮新增交互的确定性逐帧验收：筛选、换纸、记忆切换、档案步进。
+// 第二轮新增交互的确定性逐帧验收：筛选、换纸、记忆切换、档案步进，以及屏外 content-visibility 段落的记忆卡开/收。
 const L = require('./lib.cjs');
+const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const out = path.resolve(__dirname, 'out/web-motion-v2');
@@ -42,6 +43,42 @@ const out = path.resolve(__dirname, 'out/web-motion-v2');
   await vt('16-memory-prev', () => click('[data-memory-step="-1"]'), [0, 50, 100, 150, 200, 260, 350, 520]);
   await page.evaluate(() => PM.motion.closeMemory());
   await page.waitForTimeout(900);
+
+  // 第 4 轮：后续 .day 是 content-visibility:auto；打开/收回其中的便签时，来源那天必须临时恢复 visible，
+  // 否则命名 mcard 的祖先会跳过布局/绘制。用步进器验“转场中 pinned、转场后恢复 auto”。
+  const cvNote = page.locator('.day + .day .card.note[data-id]').first();
+  await cvNote.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(350);
+  const cvId = await cvNote.getAttribute('data-id');
+  assert.equal(await cvNote.evaluate((el) => getComputedStyle(el.closest('.day')).contentVisibility), 'auto');
+  const cvState = () => page.evaluate(() => {
+    const day = document.querySelector('.day.is-mcard-source');
+    return { pinned: !!day, cv: day ? getComputedStyle(day).contentVisibility : null };
+  });
+  let n = await st.vt(() => click('.day + .day .card.note[data-id]'));
+  let during = await cvState();
+  assert.deepEqual(during, { pinned: true, cv: 'visible' });
+  let frames = await st.snap([0, 40, 90, 140, 200, 240, 320, 460], { clip });
+  await page.evaluate(() => window.__release());
+  await st.afterVt();
+  frames.push(...await st.snap([0, 280, 560], { clip, t0: 1000 }));
+  await st.release();
+  await put('18-memory-cv-open', frames);
+  assert.equal(await page.locator('#mcard .mcard__note').getAttribute('data-id'), cvId);
+  assert.equal((await cvState()).pinned, false);
+  console.log('18-memory-cv-open 暂停的动画数:', n);
+
+  n = await st.vt(() => page.keyboard.press('Escape'));
+  during = await cvState();
+  assert.deepEqual(during, { pinned: true, cv: 'visible' });
+  frames = await st.snap([0, 40, 90, 140, 200, 240, 320, 460], { clip });
+  await page.evaluate(() => window.__release());
+  await st.afterVt();
+  frames.push(...await st.snap([0, 280, 560], { clip, t0: 1000 }));
+  await st.release();
+  await put('19-memory-cv-close', frames);
+  assert.equal((await cvState()).pinned, false);
+  console.log('19-memory-cv-close 暂停的动画数:', n);
 
   await click('[data-tab="archives"]');
   await page.waitForTimeout(900);

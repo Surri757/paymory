@@ -559,6 +559,8 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   (async function boot() {
+    // 只读 innerWidth/innerHeight，不碰布局；放在最前面，第一次布局就带着正确的 --fit，不再整棵树重算一遍
+    fitStage();
     M.initPress();
     M.initObservers(app);
     M.initSheet();
@@ -571,19 +573,24 @@
     syncChrome();
     const c = get('home');
     show(c.el);
-    // 先把首屏用到的字体切片拉下来再显形，否则会先闪一下系统楷体
-    if (doc.fonts && doc.fonts.load) {
-      const sample = (c.el.textContent || '').replace(/\s+/g, '').slice(0, 500);
-      await Promise.race([
-        Promise.all([doc.fonts.load('16px "LXGW WenKai"', sample), doc.fonts.load('600 64px "Noto Serif SC"', '0123456789,')]).catch(() => {}),
-        sleep(1500),
-      ]);
-    }
+    // 纸、照片和入场先走；字用 is-font-wait 把 text-fill-color 压成透明藏着（base.css），
+    // 等首屏用到的字体切片到了再显，否则会先闪一下系统楷体
+    const waitEls = [...doc.querySelectorAll('.screen, .brand, .desk')];
+    waitEls.forEach((el) => el.classList.add('is-font-wait'));
     M.observe(c.el);
     doc.documentElement.classList.add('is-ready');
+    const showText = () => {
+      doc.documentElement.classList.add('fonts-ready');
+      waitEls.forEach((el) => el.classList.remove('is-font-wait'));
+    };
+    if (doc.fonts && doc.fonts.load) {
+      const sample = (c.el.textContent || '').replace(/\s+/g, '').slice(0, 500);
+      // 包进 Promise.then：fonts.load 同步抛异常也不能把字永久藏住，任何失败都走 1.5s 兜底
+      const loadFonts = () => Promise.all([doc.fonts.load('16px "LXGW WenKai"', sample), doc.fonts.load('600 64px "Noto Serif SC"', '0123456789,')]);
+      Promise.race([Promise.resolve().then(loadFonts).catch(() => {}), sleep(1500)]).then(showText, showText);
+    } else showText();
     tick();
     setInterval(tick, 20000);
     addEventListener('resize', fitStage);
-    fitStage();
   })();
 })();

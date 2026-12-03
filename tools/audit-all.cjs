@@ -24,6 +24,7 @@ const CHECKS = [
   { id: 'css-vars', file: 'css-vars-audit.cjs', group: 'static' },
   { id: 'contrast', file: 'contrast-audit.cjs', group: 'static' },
   { id: 'icons', file: 'icon-audit.cjs', group: 'static' },
+  { id: 'thumbs', file: 'img-thumbs.cjs', group: 'static', args: ['--check'] },
   { id: 'whitespace', kind: 'builtin', group: 'static' },
   { id: 'grid', file: 'grid-audit.cjs', group: 'static', ratchet: true },
   { id: 'interaction', file: 'interaction-web.cjs', group: 'functional' },
@@ -38,6 +39,8 @@ const CHECKS = [
   { id: 'motion', file: 'motion-web.cjs', group: 'full' },
   { id: 'motion-v2', file: 'motion-v2.cjs', group: 'full' },
   { id: 'sanctuary-motion', file: 'sanctuary-motion.cjs', group: 'full' },
+  { id: 'fonts-reveal', file: 'fonts-reveal.cjs', group: 'full', timeout: 180000 },
+  { id: 'perf', file: 'perf-web.cjs', group: 'full', timeout: 240000 },
 ];
 
 function run(cmd, argv, timeout = 240000) {

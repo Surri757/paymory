@@ -22,6 +22,11 @@
 .pp[aria-checked="true"] { border: 2px solid var(--red); }
 
 .parallax { margin-top: 16px; }
+/* 屏外的日子先不排版：首帧布局便宜，屏外文字也不会把字体切片拉下来；滚近再排，高度沿用上次记住的尺寸，滚动条不跳。
+   便签带一点倾斜会溢出 .day 的盒子，左右各留 8px 别让 paint 包含把角裁掉。 */
+.day + .day { content-visibility: auto; contain-intrinsic-size: auto 640px; padding: 0 8px; margin: 0 -8px; }
+/* 记忆卡共享元素转场期间，来源便签会临时命名 mcard；那天必须恢复完整布局与绘制，转场结束再由 motion.js 拿掉这个类 */
+.day.is-mcard-source { content-visibility: visible; }
 .flash { margin: 0; }
 .flash .polaroid { background-color: #FDFBF6; }
 .flash .ph { border-radius: 0; }

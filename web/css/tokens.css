@@ -1,5 +1,6 @@
 /* Paymory · 设计令牌：字体、纸与墨的颜色、动效时长与曲线 */
-@import url('../fonts/lxgw/lxgwwenkai-regular.css');
+/* 霞鹜文楷的 97 个 unicode-range 切片在 index.html 里用 <link> 先于本文件加载：
+   @import 会把字体 CSS 排到 tokens.css 之后串行下载，白等一个来回。 */
 
 /* 大数字用的宋体数字：只取拉丁切片（18KB），覆盖数字、逗号、¥ */
 @font-face {

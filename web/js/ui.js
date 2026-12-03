@@ -46,10 +46,20 @@ PM.ui = (function () {
     const angle = ((h >> 3) % 9) - 4;
     return `<span class="tape" data-pat="${h % 4}" style="--tp:${a ? a.tape : '#F2D488'};left:${left}%;--a:${angle}deg;${extra || ''}"></span>`;
   }
+  // 缩略图：img/x.jpg → img/thumb/x-<w>.jpg（tools/img-thumbs.cjs 生成的五档），其它路径原样返回
+  const isPhoto = (src) => /^img\/[\w-]+\.jpg$/.test(src || '');
+  const thumb = (src, w) => (isPhoto(src) ? src.replace(/\.jpg$/, `-${w}.jpg`).replace(/^img\//, 'img/thumb/') : src);
   const pstick = (a, size) => a && a.img
-    ? `<span class="pstick" style="--ps:${size || 24}px"><img src="${a.img}" alt="" loading="lazy" decoding="async"></span>`
+    ? `<span class="pstick" style="--ps:${size || 24}px">${img(a.img, '', true, 96)}</span>`
     : `<span class="pstick pstick--empty" style="--ps:${size || 24}px" aria-hidden="true"></span>`;
-  const img = (src, alt, lazy) => `<img src="${src}" alt="${esc(alt || '')}"${lazy ? ' loading="lazy"' : ''} decoding="async">`;
+  // 第四个参数是资源档：数字按 [w, w*2]，或直接给 [1x, 2x]（像 192/320 这种不是整倍的组合）。
+  // 只接受实际生成的五档，传错就回退原图，绝不产生 404；不给就用原图（便签里的大拍立得、档案封面）
+  const img = (src, alt, lazy, w, prio) => {
+    const tiers = Array.isArray(w) ? w : w ? [w, w * 2] : null;
+    const set = tiers && isPhoto(src) && tiers.every((n) => [96, 192, 240, 320, 480].includes(n));
+    const ss = set ? ` srcset="${thumb(src, tiers[0])} 1x, ${thumb(src, tiers[1])} 2x"` : '';
+    return `<img src="${set ? thumb(src, tiers[0]) : src}"${ss} alt="${esc(alt || '')}"${lazy ? ' loading="lazy"' : ''}${prio ? ' fetchpriority="high"' : ''} decoding="async">`;
+  };
   // 等宽数字容器：JS 会把每一位数字套进定宽小格，滚动计数不抖
   const count = (n, extra) => `<span class="cnt" data-count="${n}"${extra || ''}>${n.toLocaleString('zh-CN')}</span>`;
   const head = (m, a) => `<header class="note__head">${pstick(a, 24)}<span class="note__where">${esc(a.name)}</span><span class="note__when">${S.relDay(m.when)} ${S.hm(m.when)}</span></header>`;
@@ -111,7 +121,7 @@ PM.ui = (function () {
   function memoryReel(active) {
     return `<nav class="reel" aria-label="按档案筛选记忆">
       <button class="reel__it pressable${active === 'all' ? ' is-on' : ''}" data-filter="all" aria-pressed="${active === 'all'}"><span class="reel__all">全</span><span>全部</span></button>
-      ${S.archives.map((a) => `<button class="reel__it pressable${active === a.id ? ' is-on' : ''}" data-filter="${a.id}" aria-pressed="${active === a.id}" style="--accent:${a.tape}"><img src="${a.img}" alt=""><span>${esc(a.name)}</span></button>`).join('')}
+      ${S.archives.map((a) => `<button class="reel__it pressable${active === a.id ? ' is-on' : ''}" data-filter="${a.id}" aria-pressed="${active === a.id}" style="--accent:${a.tape}">${img(a.img, '', false, 96)}<span>${esc(a.name)}</span></button>`).join('')}
     </nav>`;
   }
 
@@ -122,13 +132,13 @@ PM.ui = (function () {
     if (!a) return '';
     const years = t.getFullYear() - a.since.getFullYear();
     return `<div class="flash-wrap">
-      <span class="flash-wrap__back is-a" aria-hidden="true"><img src="img/wangcai.jpg" alt=""></span>
-      <span class="flash-wrap__back is-b" aria-hidden="true"><img src="img/shows.jpg" alt=""></span>
+      <span class="flash-wrap__back is-a" aria-hidden="true">${img('img/wangcai.jpg', '', false, 240)}</span>
+      <span class="flash-wrap__back is-b" aria-hidden="true">${img('img/shows.jpg', '', false, 240)}</span>
       <figure class="card flash pressable reveal" data-archive="${a.id}" role="button" tabindex="0" style="--r:-1.3deg;--i:0">
         ${tape(a.id, 9, 'left:38%;--a:-3deg;')}
         <span class="card__sh"></span>
         <div class="card__paper polaroid">
-          <figure class="ph">${img(a.img, a.name)}<span class="flash__tag">那年今日</span><span class="datestamp" aria-hidden="true">${S.ymd(a.since).replace(/\./g, '')}</span></figure>
+          <figure class="ph">${img(a.img, a.name, false, null, true)}<span class="flash__tag">那年今日</span><span class="datestamp" aria-hidden="true">${S.ymd(a.since).replace(/\./g, '')}</span></figure>
           <figcaption class="flash__cap">
             <span class="flash__years">${S.cnNum(years)}<small>年前</small></span>
             <span class="flash__story"><span class="ring-target">今天<svg class="ring" viewBox="0 0 132 38" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M9 21C12 7 104 3 121 15c8 6-6 16-44 19C39 37 12 33 10 25c-2-6 8-11 20-13"/></svg></span>，${esc(a.first)}。<br><b>后来又去了 ${count(Math.max(0, a.count - 1))} 次</b></span>
@@ -219,7 +229,7 @@ PM.ui = (function () {
           ${tape(a.id, i + 2)}
           <span class="card__sh"></span>
           <span class="astick__paper">
-            <span class="astick__photo">${img(a.img, a.name, true)}<span class="astick__kind">${esc(a.kind)}</span></span>
+            <span class="astick__photo">${img(a.img, a.name, true, i === 0 ? [240, 480] : [192, 320])}<span class="astick__kind">${esc(a.kind)}</span></span>
             <span class="astick__body">
               <span class="astick__no">${String(i + 1).padStart(2, '0')}</span>
               <span class="astick__name">${esc(a.name)}</span>
@@ -320,7 +330,7 @@ PM.ui = (function () {
   function film(who) {
     return `<nav class="film" aria-label="回望谁">
       <button class="film__it pressable${who === 'all' ? ' is-on' : ''}" data-who="all" aria-pressed="${who === 'all'}">${icon('stack')}<span>总览</span></button>
-      ${S.archives.map((a) => `<button class="film__it pressable${who === a.id ? ' is-on' : ''}" data-who="${a.id}" aria-pressed="${who === a.id}" style="--accent:${a.tape}"><img src="${a.img}" alt="" loading="lazy" decoding="async"><span>${esc(a.name)}</span></button>`).join('')}
+      ${S.archives.map((a) => `<button class="film__it pressable${who === a.id ? ' is-on' : ''}" data-who="${a.id}" aria-pressed="${who === a.id}" style="--accent:${a.tape}">${img(a.img, '', true, 96)}<span>${esc(a.name)}</span></button>`).join('')}
     </nav>`;
   }
 
@@ -378,8 +388,8 @@ PM.ui = (function () {
       sorted.forEach((a, i) => { const n = i === sorted.length - 1 ? left : Math.round((a.total / all.total) * 100); left -= n; for (let k = 0; k < n; k++) dots.push(a.id); });
     }
     const scatter = sorted.length >= 4
-      ? `<div class="scatter"><svg class="scatter__path" viewBox="0 0 300 240" aria-hidden="true"><path pathLength="1" d="M18 174C72 34 196 26 276 82M38 214C124 184 202 190 274 126"/></svg>${[3, 1, 2].map((k, i) => `<button class="mini-pol pressable" data-id="${sorted[k].id}" style="--r:${rot('sc' + k, 14)}deg;--i:${i}" aria-label="回望${esc(sorted[k].name)}"><img src="${sorted[k].img}" alt="" loading="lazy" decoding="async"></button>`).join('')}<button class="mini-pol is-top pressable" data-id="${sorted[0].id}" style="--r:-3deg;--i:3" aria-label="回望${esc(sorted[0].name)}"><img src="${sorted[0].img}" alt="" loading="lazy" decoding="async"></button></div>`
-      : `<div class="scatter scatter--few">${sorted.map((a, i) => `<button class="mini-pol pressable${i === 0 ? ' is-top' : ''}" data-id="${a.id}" style="--r:${rot('sc' + i, 14)}deg;--i:${i}" aria-label="回望${esc(a.name)}"><img src="${a.img}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
+      ? `<div class="scatter"><svg class="scatter__path" viewBox="0 0 300 240" aria-hidden="true"><path pathLength="1" d="M18 174C72 34 196 26 276 82M38 214C124 184 202 190 274 126"/></svg>${[3, 1, 2].map((k, i) => `<button class="mini-pol pressable" data-id="${sorted[k].id}" style="--r:${rot('sc' + k, 14)}deg;--i:${i}" aria-label="回望${esc(sorted[k].name)}">${img(sorted[k].img, '', true, [192, 320])}</button>`).join('')}<button class="mini-pol is-top pressable" data-id="${sorted[0].id}" style="--r:-3deg;--i:3" aria-label="回望${esc(sorted[0].name)}">${img(sorted[0].img, '', true, [192, 320])}</button></div>`
+      : `<div class="scatter scatter--few">${sorted.map((a, i) => `<button class="mini-pol pressable${i === 0 ? ' is-top' : ''}" data-id="${a.id}" style="--r:${rot('sc' + i, 14)}deg;--i:${i}" aria-label="回望${esc(a.name)}">${img(a.img, '', true, [192, 320])}</button>`).join('')}</div>`;
     return `
       <section class="rv-s rv-cover">
         <p class="rv-eyebrow">二〇二三 — 二〇二六</p>
@@ -401,7 +411,7 @@ PM.ui = (function () {
       <section class="rv-s">
         ${all.total > 0 ? `<p class="rv-say">每 100 块，<b>${share}</b> 块给了${esc(top.name)}</p>
         <div class="dots100" role="group" aria-label="钱去了哪儿">${dots.map((id, i) => `<i class="dot" data-id="${id}" style="--c:${S.getArchive(id).tape};--i:${i}" title="${esc(S.getArchive(id).name)}" aria-hidden="true"></i>`).join('')}</div>
-        <div class="dots-legend">${sorted.map((a) => `<button class="dl pressable" data-id="${a.id}"><img src="${a.img}" alt="" loading="lazy" decoding="async"><span>${esc(a.name)}</span><b>${S.money(a.total)}</b></button>`).join('')}</div>` : `<p class="rv-say">还没有花钱的记忆</p><p class="rv-line">没花钱的陪伴，也记在这本本子里。</p>`}
+        <div class="dots-legend">${sorted.map((a) => `<button class="dl pressable" data-id="${a.id}">${img(a.img, '', true, 96)}<span>${esc(a.name)}</span><b>${S.money(a.total)}</b></button>`).join('')}</div>` : `<p class="rv-say">还没有花钱的记忆</p><p class="rv-line">没花钱的陪伴，也记在这本本子里。</p>`}
       </section>
       <section class="rv-s">
         ${peakVal > 0 ? `<p class="rv-say">${CN_MONTH[peak]}月，墨最重</p>
@@ -413,7 +423,7 @@ PM.ui = (function () {
       </section>
       <section class="rv-s">
         <p class="rv-say">第一次们</p>
-        <ol class="tl">${firsts.map((a, i) => `<li class="tl__i" style="--i:${i}"><span class="tl__d">${S.ymd(a.since)}</span><figure class="mini-pol" style="--r:${rot(a.id, 5)}deg"><img src="${a.img}" alt="" loading="lazy" decoding="async"></figure><span class="tl__t"><b>${esc(a.name)}</b>${esc(a.first)}</span></li>`).join('')}</ol>
+        <ol class="tl">${firsts.map((a, i) => `<li class="tl__i" style="--i:${i}"><span class="tl__d">${S.ymd(a.since)}</span><figure class="mini-pol" style="--r:${rot(a.id, 5)}deg">${img(a.img, '', true, 96)}</figure><span class="tl__t"><b>${esc(a.name)}</b>${esc(a.first)}</span></li>`).join('')}</ol>
       </section>
       <section class="rv-s rv-end">
         <p class="rv-key" data-keyword="每一笔">每一笔</p>
@@ -451,9 +461,9 @@ PM.ui = (function () {
       <section class="rv-s">
         <p class="rv-say">第一次，和最近一次</p>
         <div class="two-pol">
-          <figure class="mini-pol" style="--r:-4deg;--i:0"><img src="${a.img}" alt="" loading="lazy" decoding="async"><figcaption>${S.ymd(a.since)}<br>${esc(a.first)}</figcaption></figure>
+          <figure class="mini-pol" style="--r:-4deg;--i:0">${img(a.img, '', true, [240, 480])}<figcaption>${S.ymd(a.since)}<br>${esc(a.first)}</figcaption></figure>
           <span class="two-pol__arc" aria-hidden="true"><svg viewBox="0 0 60 60"><path pathLength="1" d="M4 48C14 12 46 12 56 48"/></svg></span>
-          <figure class="mini-pol" style="--r:4deg;--i:1"><img src="${last.photo || a.img}" alt="" loading="lazy" decoding="async"><figcaption>${S.relDay(last.when)}<br>${esc(last.what)}</figcaption></figure>
+          <figure class="mini-pol" style="--r:4deg;--i:1">${img(last.photo || a.img, '', true, [240, 480])}<figcaption>${S.relDay(last.when)}<br>${esc(last.what)}</figcaption></figure>
         </div>
         <p class="rv-line">中间隔着 ${count(st.count)} 条记忆</p>
       </section>

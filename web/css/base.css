@@ -49,6 +49,10 @@ body {
   opacity: 1; transition: opacity .32s ease-out;
 }
 html:not(.is-ready) .screen { opacity: 0; }
+/* 字体没到之前只藏字：纸、照片、胶带先出来。main.js 启动时给 .screen/.brand/.desk 加 is-font-wait，字体到了（或 1.5s 超时）拿掉。
+   text-fill-color 是继承属性，会盖过各元素自己写的 color，所以显形之后红笔、淡墨还是各自的颜色；图标和胶带的 currentColor 不受影响。
+   注意：Playwright 的 page.screenshot() 会先等 document.fonts.ready，拍不到“字藏着”这一段，tools/fonts-reveal.cjs 用 CDP captureScreenshot。 */
+.is-font-wait { -webkit-text-fill-color: transparent; }
 .screen input, .screen textarea { user-select: text; -webkit-user-select: text; }
 .island { position: absolute; z-index: 40; top: 11px; left: 50%; width: 118px; height: 34px; margin-left: -59px; border-radius: 20px; background: #050505; pointer-events: none; view-transition-name: island; }
 

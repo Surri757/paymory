@@ -34,6 +34,7 @@ const CHECKS = [
   { id: 'sanctuary', file: 'sanctuary-web.cjs', group: 'functional' },
   { id: 'atmosphere', file: 'atmosphere-web.cjs', group: 'functional', timeout: 180000 },
   { id: 'launch', file: 'launch-web.cjs', group: 'functional', timeout: 180000 },
+  { id: 'overture', file: 'overture-web.cjs', group: 'functional', timeout: 180000 },
   { id: 'a11y', file: 'a11y-web.cjs', group: 'functional' },
   { id: 'break-ui', file: 'break-ui.cjs', group: 'full', timeout: 600000, args: fullData ? [] : ['--scenario=worst,empty', '--width=390'] },
   { id: 'webkit', file: 'webkit-web.cjs', group: 'full' },

@@ -42,6 +42,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 11. **回望页有两套时间轴。** 金线、点阵、墨迹是 CSS 动画/过渡，用 Chromium 步进器；19 年数字是 JS rAF，用 Playwright Clock 验延迟与滚动。不能把 CSS 步进帧里的 JS 数字当证据（它不随步进器走），也不能拿 Clock 帧证明 CSS 曲线。
 12. **氛围层（`atmosphere.js`）的合同。** 一条共享 rAF；画布 30fps 停笔式重绘、DOM 手感（倾斜/阴影）每帧走；读 `window.__frozen`，步进器冻结时画布保持上一帧，逐帧证据才确定。极简档下展台没有场景，但只要桌面有细指针就保持这一条 loop（否则微倾与阴影会死）。desk 场景与一个页面场景（night / 三处净土）并发；`sync(app)` 幂等，`setWho`/`save` 重建回望 DOM 后重绑。屏外（IO）、标签隐藏、reduced-motion 都停笔；reduced 只留一帧静态。JS 逐帧驱动的元素必须收掉它的 transform 过渡（`.phone`、展台导航），否则与 CSS 过渡双重缓动发黏；启动关键帧一律 `backwards` 填充，播完把 transform 交还变量/JS。磁吸与 `.is-on` 的 4px 合成；闪回背照视差要合成基础 rotate。涟漪池挂 body（`#app` 的 animationend 会钉终态）。滚动条只主题化浏览器窗口那一条，本子与横卷轴仍刻意隐藏。改这段先跑 `node tools/atmosphere-web.cjs`（含 4x CPU 下展台/墨夜/净土滚动帧间隔探针）。
 13. **启动期不读几何。** 氛围层所有 `getBoundingClientRect` / `clientWidth` / `cacheNav` 都必须惰性（第一次指针移动、或有场景时的 resize 才读）；阴影位置交给 CSS（挂在 `.phone` 里 `z-index:-1`），不量 rect。实测：启动期同步读 rect 会在 4x CPU 下逼出 250–440ms 强制布局，直接打爆 `readyAt` / `longTotal`。同样，resize 处理器在没有场景时直接 return。
+15. **片头（一次性，约 2.6 秒）**：`html.is-overture` 期间只有一条时序——光起 `.stage__light` 0.7s → 纸现 `.screen` 0.5s 延迟 .8s → 名字 `.brand__logo` 1.1s → 那句话 `.brand__tl` 1.45s → 其余（导航、描述、页脚、桌面纸签、`stage__word`）2.0s；全部 `--ease-out`、`both` 填充。`main.js` 在 `is-ready` 后加类、把 `M.observe()` 推到 1.3s（纸现之后便签才落定）、2.8s 摘类并加 `html.ov-done`（**防止启动关键帧重播，否则光会再暗一次**）。只播一次（`meta.overtureSeen` + sessionStorage）；`?overture=1` 强制、`?overture=0` 关闭；减少动态与自动化测试默认不播。改这段先跑 `node tools/overture-web.cjs`（逐帧记录各元素亮过 0.5 的时刻，按顺序断言，不依赖本机快慢）。
 14. **数据层与持久化合同（上线后最重要的一条）。** 记忆与档案落 IndexedDB（`js/db.js`），`PM.store` 保持同步 API、变更后调 `db.put*` 落盘。**所有聚合值由记忆推导**（`derive()`：总额/次数/月份/脚印/最常做/第 N 次），不再有写死的 `total`/`count`/`months`；改数据语义必须同时改 `tools/store-test.cjs` 与 `tools/review-web.cjs` 的期望。演示数据只在空库首次启动播种一次（`meta.seeded`），之后刷新不还原。测试 fixture（`window.__BREAK_SCENARIO__`）与 `?demo=1` 不落库并 `freezeDerived(true)`，保留 fixture 写死的边界值。任何变更后 `PM.main.refresh()` 清全部页面缓存重画。导出是用户主动行为（JSON + data URL 照片），导入整本替换并校验，清空要二次确认。自动化测试里 `navigator.webdriver` 为真时不自动弹引导/提醒（否则背景 inert 挡住点击）；要验引导就用 `tools/launch-web.cjs` 把 webdriver 伪装成 false。
 
 ## 动效参数（当前值）
@@ -89,7 +90,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 | 命令 | 做什么 |
 |---|---|
-| `node tools/audit-all.cjs` | **总入口**：全部 29 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/audit-all.cjs` | **总入口**：全部 30 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
 | `node tools/perf-web.cjs` | H2 + 文本压缩 + 4x CPU + Slow 4G，主机 CPU 校准 + 预热 1 次 + 测 5 次取中位数；CPU 类指标按实测主机漂移归一化，网络类直接比；和 `tools/perf-baseline.json` 比。`--gpu --tag=gpu` 看 GPU 帧间隔，`--update` 只在有意的性能改动后刷新基线 |
 | `node tools/fonts-reveal.cjs` | CDP 真实帧验“纸先出、字等字体”：慢字体 / 1.5s 超时 / 即时三组，标题区域按像素查墨 |
 | `node tools/pwa-web.cjs` | 自带静态服务验 manifest / 图标 / SW 注册 / 完整离线缓存 / 断网重载 / 更新提示与激活刷新；不依赖开发服务器 |
@@ -107,6 +108,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | `node tools/store-test.cjs` | 数据层单测：聚合由记忆推导、新增/删除即时重算、导出/清空/导入往返、坏备份被拒、错误上报端点只允许 http(s) 且拒绝本机与内网 |
 | `node tools/font-coverage.cjs` | 字体重切分验收：应用文本全部落在关键片、关键片文件存在、其余分片的 range 不再包含关键片的字 |
 | `node tools/launch-web.cjs` | 上线能力：首跑引导、新建档案、落盘后刷新仍在、导出/清空/导入往返、隐私页可达、存不了数据时明确告知 |
+| `node tools/overture-web.cjs` | 片头：光起 → 纸现 → 一句话落定 → 交还本子的顺序与节拍（逐帧记录）、播完摘类且不重播启动动画、只播一次、减少动态不播 |
 | `node tools/interaction-web.cjs` / `touch-mobile.cjs` | 交互断言 / CDP 真实触摸 |
 | `node tools/poster-test.cjs` | 分享卡片全流程并导出原图 |
 | `node tools/grid-audit.cjs` | 间距报告；总入口做“不得比上次更差”的棘轮 |

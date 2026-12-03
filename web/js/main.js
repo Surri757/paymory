@@ -77,6 +77,7 @@
         : '演示本子 · 刷新还原';
     }
     M.updateProgress();
+    if (PM.atmosphere) PM.atmosphere.sync(app);
   }
 
   /* 入场分两段，围着转场走。转场期间屏幕上是静止的快照：
@@ -316,6 +317,7 @@
       app.scrollTop = reviewTop;                // 留在原章节，不把用户从回望底部踹回封面
       M.observe(c.el);
     }
+    if (PM.atmosphere) PM.atmosphere.sync(app);
     M.closeSheet();
     M.hap([15, 40, 25]);
     M.toast('贴好了。这是演示数据，刷新后还原');
@@ -610,6 +612,7 @@
     M.initMemoryGestures();
     M.initArchiveSwipe(app, stepArchive);
     W.init(doc);
+    if (PM.atmosphere) PM.atmosphere.init();
     sheet.innerHTML = U.sheet();
     syncChrome();
     const c = get('home');
@@ -623,6 +626,7 @@
     const showText = () => {
       doc.documentElement.classList.add('fonts-ready');
       waitEls.forEach((el) => el.classList.remove('is-font-wait'));
+      if (PM.atmosphere) PM.atmosphere.recache();   // 字体到了行高才定，磁吸中心重缓存
     };
     if (doc.fonts && doc.fonts.load) {
       const sample = (c.el.textContent || '').replace(/\s+/g, '').slice(0, 500);

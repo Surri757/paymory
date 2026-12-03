@@ -1,11 +1,11 @@
 /* Paymory 离线外壳：安装时缓存应用骨架，导航 network-first，资产 stale-while-revalidate。
  * 新 SW 默认先等待，页面弹出非阻断提示；用户点“刷新看看”后 postMessage(SKIP_WAITING) 才激活。 */
-const CACHE = 'paymory-v1';
+const CACHE = 'paymory-v2';
 const SCOPE = new URL('./', self.location.href).pathname;
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
-  './css/tokens.css', './css/base.css', './css/parts.css', './css/journal.css', './css/night.css', './css/sanctuary.css', './css/motion.css',
-  './js/data.js', './js/stickers.js', './js/ui.js', './js/motion.js', './js/sanctuary.js', './js/pwa.js', './js/main.js',
+  './css/tokens.css', './css/base.css', './css/parts.css', './css/journal.css', './css/night.css', './css/sanctuary.css', './css/motion.css', './css/atmosphere.css',
+  './js/data.js', './js/stickers.js', './js/ui.js', './js/motion.js', './js/sanctuary.js', './js/pwa.js', './js/atmosphere.js', './js/main.js',
   './img/icon.svg', './img/icon-192.png', './img/icon-512.png', './img/icon-maskable-512.png', './img/icon-180.png',
 ];
 

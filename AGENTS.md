@@ -39,6 +39,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 9. **模态框**：sheet / 记忆卡 / 分享卡统一走 `M.modal`：打开后背景 `.stack` inert、焦点移到对话框容器、Tab 限制在框内，关闭后归还焦点。不要绕过它直接 `hidden = false`。
 10. **启动显形分两段，别为了字体把整页藏住。** `boot()` 立刻加 `is-ready`，纸、照片、胶带先出来；`.screen/.brand/.desk` 加 `is-font-wait`（`-webkit-text-fill-color: transparent`），`doc.fonts.load` 完成或 1.5s 超时后再加 `fonts-ready` 并拿掉它。`fitStage()` 必须在 boot 最前面（只读 innerWidth/innerHeight），不能在 DOM 变更后写 `<html>` 的 `--fit` 触发整树强制回流。改这段先跑 `node tools/fonts-reveal.cjs`。**Playwright `page.screenshot()` 会等 `document.fonts.ready`，拍不到“字藏着”的中间态；这类跨时段证据用 CDP `Page.captureScreenshot`。**
 11. **回望页有两套时间轴。** 金线、点阵、墨迹是 CSS 动画/过渡，用 Chromium 步进器；19 年数字是 JS rAF，用 Playwright Clock 验延迟与滚动。不能把 CSS 步进帧里的 JS 数字当证据（它不随步进器走），也不能拿 Clock 帧证明 CSS 曲线。
+12. **氛围层（`atmosphere.js`）的合同。** 一条共享 rAF；画布 30fps 停笔式重绘、DOM 手感（倾斜/磁吸/光标伴侣）每帧走；读 `window.__frozen`，步进器冻结时画布保持上一帧，逐帧证据才确定。desk 场景桌面常驻，与一个页面场景（night / 三处净土）并发；`sync(app)` 幂等，`setWho`/`save` 重建回望 DOM 后重绑。屏外（IO）、标签隐藏、reduced-motion 都停笔；reduced 只留一帧静态。JS 逐帧驱动的元素必须收掉它的 transform 过渡（`.phone`、展台导航），否则与 CSS 过渡双重缓动发黏；启动关键帧一律 `backwards` 填充，播完把 transform 交还变量/JS。磁吸与 `.is-on` 的 4px 合成；闪回背照视差要合成基础 rotate。涟漪池挂 body（`#app` 的 animationend 会钉终态）。滚动条只主题化浏览器窗口那一条，本子与横卷轴仍刻意隐藏。改这段先跑 `node tools/atmosphere-web.cjs`（含 4x CPU 下展台/墨夜/净土滚动帧间隔探针）。
 
 ## 动效参数（当前值）
 - **按下**：`.is-down` 由 pointerdown/up 事件委托管理，勿用 `:active`。120ms `--ease-io`；便签和拍立得 scale .96 + 摆正 + `brightness(.94)` + 影子收到 .06，小件 scale .94。**松手** 350ms `--ease-spring` 回弹。写在悬停媒体查询外面。
@@ -54,6 +55,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - **降级**：`prefers-reduced-motion` 时全部动画 .001ms，不走 View Transition。
 - 动的只有 transform 和 opacity，两处有意的例外：按下的 brightness、墨夜转场里快照的 blur。低端安卓真机帧率仍未测。
 - **屏外跳过布局**：只用 `.day + .day { content-visibility: auto; contain-intrinsic-size: auto … }`，左右各留 8px 防倾斜被 paint 包含裁掉；**不能加到带 `view-transition-name` 的元素或其命名子树上**。记忆卡开/收时 `motion.js` 给来源 `.day` 加 `is-mcard-source` 临时恢复 `visible`，转场后移除；`motion-v2.cjs` 第 18/19 组步进帧验这件事。滚动条尺寸变化与真机帧率仍需 B11 验证。
+- **氛围层**：展台尘 42 粒、墨夜星 100（三层 44/34/22）、天台萤火 26、交班蒸汽 14 + 暖 bokeh 12、书房灯尘 26；流星 9–16s 一颗、alpha ≤ .4。画布 DPR ≤ 1.75、30fps；指针阻尼 λ：倾斜 6 / 磁吸 8 / 镜头光 10。整机倾斜 ±2.2°/±3°、空闲呼吸 ±3px；磁吸 ≤ 3px、半径 110px；按压墨晕 360ms `--ease-out` 扩到 3.2 倍；启动 bloom .9s / 落定 .6s / 纸签 .7s `--ease-sheet`（backwards 填充）。雾 alpha .018 贴上下边缘——墨夜的暖灰底是 `--grain` 叠夜色的既有观感，别用雾再提亮。
 
 ## 技能自动触发表（按阶段自动调用，无需用户指示）
 
@@ -83,7 +85,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 | 命令 | 做什么 |
 |---|---|
-| `node tools/audit-all.cjs` | **总入口**：全部 25 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/audit-all.cjs` | **总入口**：全部 26 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
 | `node tools/perf-web.cjs` | H2 + 文本压缩 + 4x CPU + Slow 4G，主机 CPU 校准 + 预热 1 次 + 测 5 次取中位数；CPU 类指标按实测主机漂移归一化，网络类直接比；和 `tools/perf-baseline.json` 比。`--gpu --tag=gpu` 看 GPU 帧间隔，`--update` 只在有意的性能改动后刷新基线 |
 | `node tools/fonts-reveal.cjs` | CDP 真实帧验“纸先出、字等字体”：慢字体 / 1.5s 超时 / 即时三组，标题区域按像素查墨 |
 | `node tools/pwa-web.cjs` | 自带静态服务验 manifest / 图标 / SW 注册 / 完整离线缓存 / 断网重载 / 更新提示与激活刷新；不依赖开发服务器 |
@@ -97,6 +99,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | `node tools/review-web.cjs` | 回望真实年份/峰值/100 点、月份点读、图例高亮、贴一张后回望缓存、reduced-motion |
 | `node tools/review-motion.cjs` | 回望金线/点阵/墨迹用步进器，19 年数字延迟用 Playwright Clock；两套时间轴分开验 |
 | `node tools/sanctuary-web.cjs` / `sanctuary-motion.cjs` | 三处净土功能断言与逐帧 |
+| `node tools/atmosphere-web.cjs` | 氛围层合同：画布在且尺寸对、帧在走、指针回应、换景不叠 loop、reduced 静止、屏外停笔、离开拆干净；附 4x CPU 下展台/墨夜/净土滚动帧间隔探针 |
 | `node tools/interaction-web.cjs` / `touch-mobile.cjs` | 交互断言 / CDP 真实触摸 |
 | `node tools/poster-test.cjs` | 分享卡片全流程并导出原图 |
 | `node tools/grid-audit.cjs` | 间距报告；总入口做“不得比上次更差”的棘轮 |

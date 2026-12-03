@@ -462,6 +462,13 @@ PM.motion = (function () {
       if (p && !reduced()) p.style.transform = 'translate3d(0,' + Math.min(44, root.scrollTop * .16).toFixed(1) + 'px,0)';
       const bg = root.querySelector('.rv-a__bg');
       if (bg && !reduced()) bg.style.transform = 'translate3d(0,' + Math.max(-24, Math.min(24, root.scrollTop * .045)).toFixed(1) + 'px,0) scale(1.08)';
+      // 闪回的两张背照：比主照慢一点/快一点，旋转要合成进 transform，不能被位移抹掉
+      const ba = root.querySelector('.flash-wrap__back.is-a');
+      const bb = root.querySelector('.flash-wrap__back.is-b');
+      if (!reduced()) {
+        if (ba) ba.style.transform = 'translate3d(0,' + Math.min(30, root.scrollTop * .1).toFixed(1) + 'px,0) rotate(-8deg)';
+        if (bb) bb.style.transform = 'translate3d(0,' + Math.max(-18, -root.scrollTop * .06).toFixed(1) + 'px,0) rotate(7deg)';
+      }
       M.updateProgress();
     };
     root.addEventListener('scroll', () => {
@@ -470,29 +477,9 @@ PM.motion = (function () {
     }, { passive: true });
   };
 
-  /** 桌面展台：光照与整机只回应指针，不在手机内拖动时抢夺操作 */
+  /** 桌面展台的光照/倾斜/呼吸/磁吸/光标伴侣统一交给氛围层的共享 rAF（逐帧阻尼，避免与 CSS 过渡双重缓动） */
   M.initStage = function (stage) {
-    if (!stage) return;
-    const phone = $('phone');
-    const light = stage.querySelector('.stage__light');
-    const fine = matchMedia('(hover: hover) and (pointer: fine)');
-    let rx = 0, ry = 0, lx = 0, ly = 0, raf = 0;
-    const paint = () => {
-      raf = 0;
-      phone.style.transform = `perspective(1400px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-      light.style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`;
-    };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    const reset = () => { rx = 0; ry = 0; lx = 0; ly = 0; schedule(); };
-    stage.addEventListener('pointermove', (e) => {
-      if (!fine.matches || reduced() || innerWidth <= 560 || e.pointerType !== 'mouse') { reset(); return; }
-      if (e.target.closest('.phone')) { reset(); return; }
-      const nx = (e.clientX / innerWidth - .5) * 2;
-      const ny = (e.clientY / innerHeight - .5) * 2;
-      rx = -ny * 1.5; ry = nx * 2.1; lx = nx * 36; ly = ny * 28;
-      schedule();
-    }, { passive: true });
-    stage.addEventListener('pointerleave', reset);
+    if (stage && PM.atmosphere) PM.atmosphere.bindStage(stage);
   };
 
   /** 记忆卡：左右切换、下滑放回；按钮和方向键是同一动作的等价入口 */

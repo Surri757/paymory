@@ -421,6 +421,55 @@
 
 **状态**：完成。全量 `audit-all --full-data` **25/25 全绿**，break-ui 108 状态 Broken 0 / Ugly 0 / 页面错误 0；review-web 5/5、review-motion 4/4、interaction 10/10、性能棘轮 16/16（主机校准 + 预热 + 5 次中位数）、PWA 8/8、字体显形 4/4、对比度 23/23、网格 62。结束快照：`refs/paymory/snapshots/iter6-20261202`。
 
+### 第 7 轮 · 2026-12-02 · 主题：活画作氛围层（两次交互之间，画面也活着）
+
+**为什么是这题**：用户原话（2026-12-02）："极致加强前端设计，前端设计一点科技感震撼感都没有，我需要那种全面动态效果极佳，交互性极好，整体超级丝滑，看这个项目作品像是在欣赏一幅画作"。核查现状后的判断：动效参数都对，但画面在两次交互之间是静止的——展台只有一点指针光、墨夜只揭一次幕、净土只有照片。缺的不是更多转场，是一层持续活着的氛围与物理级指针回应。方向译法（推断，已写进 AGENTS.md 第 12 条合同）：科技感靠工艺（生成式画布、阻尼、光）而不是科幻换皮；温柔手帐 + 墨夜双轨身份不动。
+
+**学习**：用户纠正按 learn-taste 收进合同；基线审计 25 项里唯一红是 `review-web` reduced-motion 断言在机器满载时踩固定 150ms sleep 的竞态（单跑复现通过），改为等条件成立，不算产品回归。
+
+**调研**（anysearch 未安装、内置 WebSearch 全部超时 → 按全局兜底走 WebFetch + GitHub REST + apple.com 一手资产，查证日期 2026-12-02）：
+- 已核实：MDN 优化 canvas（避 shadowBlur、预渲染精灵、整数坐标、DPR 公式）、rAF 同帧同时间戳与后台自动暂停、Driscoll 帧率无关阻尼 `1−e^(−λdt)`、codrops MagneticButtons 与 vanilla-tilt 的阻尼/眩光结构、Eluvade/fireflies 的航向漂移（其逐帧建渐变是反模式）、jakesgordon/starfield 的分层视差、apple.com airpods-pro 实测 stagger 150ms / translateY 30px / opacity .9s / 触发 85vh。
+- 未核实（只作工程推导）：DPR 封顶值、粒子预算区间、λ 调参常数。
+- 判断：本项目画布 30fps + DOM 每帧、粒子数取预算下限，软件光栅下才留得住帧间隔。
+
+**规划与能力扫描**：
+| 能力 | 对本轮题目的用途 | 实到产物 / 没用原因 |
+|---|---|---|
+| Explore 子代理 | 现状动效/层级/合同盘点 | file:line 地图（.phone 而非 .device、.film 吸顶 z40、无持久 rAF 等） |
+| general-purpose 调研子代理 | 获奖站/开源技法/Apple 实测 | pattern sheet + 来源 URL；搜索失败与兜底路线已记录 |
+| general-purpose 方案审查子代理 | 独立审方案 | 23 条意见；P0/P1 全部收口后才动代码 |
+| 终审子代理 ×3 | 审 diff + 截图 | 必须改 5 条全修（见审查）；两份通用代理报告正文一度取不回，改派只读 Explore 取回，记为 harness 限制 |
+| unslop / animation-vocabulary / animation-performance | 方向与成本 | 沿用第 4/6 轮已加载规则；只动 transform/opacity + 预渲染精灵；grid 保持 62 |
+| learn-taste | 口味纠正规则化 | AGENTS.md 硬规矩第 12 条 + 参数表氛围行 |
+| Playwright + CDP（tools/lib） | 验收与 4x 帧间隔探针 | `atmosphere-web.cjs` 5/5 + 探针；步进帧经 `__frozen` 冻住画布 |
+| magpie artifacts | 交付前后对比看板 | 本轮交付看板（墨夜画廊语气） |
+| echarts / image-generation / Mimosa 深扫 / android·ios 插件 | 图表/生成图/安全/真机 | **没用**：无坐标轴图；氛围程序化生成不需生成图；未要求深扫（Mimosa 钩子"弱随机数"为装饰抖动误报，已记录不改）；真机归 B11 |
+
+**改动**：
+- 新增 `web/js/atmosphere.js` + `web/css/atmosphere.css`：一条共享 rAF；desk 常驻（桌面细指针）+ 一个页面场景（night / 三处净土）并发；`sync(app)` 幂等重绑；IO / visibilitychange / reduced / `window.__frozen` 停笔；画布 30fps、DOM 手感每帧；预渲染精灵 + 整数 blit；desk DPR 1.25、其余 ≤1.75。
+- 展台：尘 34 粒 + 按尺寸预渲染的光锥；整机阻尼倾斜 ±2.2°/±3° + 空闲呼吸 ±3px；磁吸导航 ≤3px 且与 is-on 4px 合成、偏移阻尼；金墨光标伴侣（桌面细指针下 `cursor:none`，reduced 恢复原生）；玻璃扫光仅桌面；`stage__word` 随指针漂。
+- 墨夜：视口画布随滚动钉住；三层星 44/34/22 + 滚动视差 + 指针透镜（原点用 app 视口 rect，修"带滚动创建场景"偏移）；流星 9–16s 一颗 alpha ≤.4；雾 .018 贴上下边缘（墨夜暖灰底是 `--grain` 叠夜色的既有观感，diff 未碰 tokens/base，不用雾再提亮）。
+- 净土：天台萤火 30（指针惊散再回拢、漂移乘 dt）、交班蒸汽 14 + 暖 bokeh 12、书房灯尘 26 + 光束；画布插在 img 之上、shade/caption 之下；滚出视口停笔。
+- 全局：按压墨晕池挂 body（360ms）；启动 bloom .9s / 落定 .6s / 纸签 .7s 全 backwards 填充；闪回背照两速率视差合成基础 rotate；滚动条只主题化 html 窗口一条且走 tokens；`sw.js` SHELL + atmosphere、CACHE v1→v2。
+- 接线：index.html link/script；main.js boot `init()`、syncChrome 与 save 后 `sync()`、showText 后 `recache()`；motion.js `initStage` 委托氛围层、`initParallax` 加背照。
+- 闸门：`tools/atmosphere-web.cjs` 接入 audit-all（26 项）；AGENTS.md 硬规矩 12 + 参数表 + 工具表。
+
+**测试**：
+- `atmosphere-web` 5/5：画布在且尺寸对、帧在走、倾斜/光标/磁吸回应、环张开、按压墨晕、启动关键帧在播、墨夜钉住 + 透镜、带滚动重建后透镜仍跟指针、一扇窗一幅画布、屏外停笔、离开拆干净、loops=1、reduced 静止一帧、中途切 reduced 交还 transform、手机首页不空转。
+- 4x CPU + 软件光栅滚动最大帧间隔（多轮取值范围）：展台 163–254ms、墨夜 50–104ms、净土 13–25ms；阈值 400ms 内。真机 GPU 未测，归 B11。
+- 干净全量 `audit-all` **26/26 全绿**（退出 0、控制台零错误）：break-ui 18 状态 Broken 0 / Ugly 0 / 页面错误 0；WebKit 18/18；a11y 11/11；sanctuary 104/104；interaction 10/10；touch 6/6；review-web 5/5、review-motion 4/4；motion / motion-v2 / sanctuary-motion 步进帧通过；fonts-reveal 4/4；perf 16/16（grid 62 未退）；pwa 8/8。
+- 亲自 Read 的图：atmosphere/desk·night·world-youth·world-worker·world-office·mobile-night；clean run 的 web/stage-v2.png 与 web-motion/06-mood.png（纸化夜序列正确、星野在步进帧里静止、金斜线是 CSS scatter 路径而非流星）、review/ink.png（星在墨迹柱后、字可读）。
+
+**审查**：方案审查 23 条（单场景互斥、双重缓动、.film 吸顶、启动抢 transform、index 接线、步进冻不住 canvas、JS 漏 reduced 门控、night 生命周期、网格/变量闸门、sheet 滚动条、背照 rotate、磁吸合成等）全部收口。终审必须改 5 条全修：① 证据刷新（重跑干净全量）；② 轮次记录与快照；③ 滚动条硬编码色改 tokens；④ 透镜 rect 带滚动创建偏移（改 app 视口 rect + 回归断言）；⑤ 中途切 reduced 内联 transform 不交还（停笔前 releaseDom + 回归断言）。建议采纳：磁吸选中位移阻尼、字体就绪重缓存、transition 只写一次、流星头 alpha .4、萤火乘 dt、光锥预渲染、转场跳过画布重绘、近层星更亮峰、桌面 cursor:none 消双光标。不改并说明：雾 .018 与暖灰底（基线身份）、30fps/粒子下限（软件光栅证据）、sheet 滚动条保持隐藏（项目刻意语言）。口味冲突取舍：一份终审建议保留原生光标、另一份建议 cursor:none；采纳后者，因双光标是真实观感缺陷，且 reduced 与触屏不受影响。
+
+**反思**：能写成检查的都写了（两条回归断言 + 探针 + `__frozen` 合同）。验证曾漏"带滚动创建场景"与"中途切 reduced"，均已补断言。工作流限制记录：通用子代理终审报告正文在本环境两次取不回，改派只读 Explore 成功；后续终审优先只读代理。Mimosa"弱随机数"为装饰抖动误报，不修。
+
+**未验证**：真实 iPhone / 微信 / 低端安卓的 GPU 帧率与触感（B11）；Safari 转场中的观感；线上 H2/H3 实际表现；cursor:none 在真实桌面用户手里的接受度（推断项，等用户反馈）。
+
+**下一轮**：B13 字体首屏字节（先小实验）与 B8 本地存储/反应式聚合；B11 真机验收仍需用户设备。氛围层候选（雨窗、纸屑、更亮的星峰）先等真机帧率证据，不提前加填充成本。任何新红灯优先回归。
+
+**状态**：完成。全量 `audit-all` 26/26；atmosphere-web 5/5；探针在阈值内。结束快照：`refs/paymory/snapshots/iter7-20261202`（父节点 pre-iter7-20261202；ref 指向含本记录的最终快照）。
+
 ### 本批小结（2026-12-01—02）
 
 - 工作流升到 v2.2：能力扫描与工具记账成为固定步骤；AnySearch 不可用时走 context7 文档兜底；PWA 用隔离上下文/随机端口/子路径验收；CSS 与 JS 动效分时间轴取证；性能闸门用主机 CPU 校准 + 预热 1 次 + 5 次中位数抗冷机噪声。

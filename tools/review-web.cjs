@@ -121,7 +121,12 @@ const ok = (m) => console.log('PASS  ' + m);
     await p.locator('[data-tab="review"]').click();
     await p.waitForTimeout(500);
     await p.locator('.rv-ink').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await p.waitForTimeout(150);
+    // 机器被别的审计占着时 150ms 不够 io + 一帧动画：等条件成立，不靠固定 sleep
+    await p.waitForFunction(() => {
+      const say = document.querySelector('.rv-ink .rv-say');
+      const peak = document.querySelector('.rv-ink .ink12 i.is-peak');
+      return say && peak && getComputedStyle(say).opacity === '1' && getComputedStyle(peak).opacity === '1';
+    }, null, { timeout: 5000 });
     assert.equal(await p.locator('.rv-ink .rv-say').evaluate((el) => getComputedStyle(el).opacity), '1');
     assert.equal(await p.locator('.rv-ink .ink12 i.is-peak').evaluate((el) => getComputedStyle(el).opacity), '1');
     ok('reduced-motion 下墨迹句子与峰值直接可见');

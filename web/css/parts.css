@@ -212,3 +212,18 @@
 .poster__bar { display: flex; gap: 10px; }
 .poster__bar .btn-primary { width: auto; margin: 0; height: 46px; letter-spacing: 1px; }
 .btn-ghost { height: 46px; padding: 0 16px; border-radius: 12px; background: rgba(247, 240, 225, .14); color: var(--cream); font-size: 15px; }
+
+/* ================= 可操作的纸 · 第二版 ================= */
+.mcard { padding: 20px 24px; }
+.mcard__foot { width: 100%; max-width: 340px; }
+.mcard__arc { min-height: 56px; }
+.mcard__hint { margin-top: 8px; text-align: center; font-size: 11px; color: rgba(239,228,206,.78); }
+.note--card .card__paper { box-shadow: inset 0 1px 0 rgba(255,255,255,.72); }
+.note--card .ph img { filter: saturate(.88) contrast(1.06); }
+.quick-amounts { display: flex; gap: 4px; margin-top: 8px; }
+.quick-amounts button { flex: 1; min-width: 0; height: 44px; padding: 0 4px; border: 1px solid #E6D9BD; border-radius: 8px; background: #FAF4E7; color: #6E6151; font-family: var(--font-num); font-weight: 600; font-size: 12px; }
+.quick-amounts button[data-zero] { flex: 1.35; font-family: var(--font-hand); font-weight: 400; }
+.quick-amounts button.is-on { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.sheet__x { top: 8px; right: 8px; width: 44px; height: 44px; }
+.sense { min-height: 48px; }
+.chip { height: 44px; }

@@ -118,6 +118,34 @@ html[data-vt="push"]::view-transition-old(mcard) { animation: vtFadeOut .3s var(
 @keyframes vtPopOld { to { transform: translate3d(100%, 0, 0); } }
 @keyframes vtPopNew { from { transform: translate3d(-26%, 0, 0); filter: brightness(.82); } }
 
+/* ================= 新增纸面动作 ================= */
+.mini-pol.pressable { --rr: var(--r, 0deg); }
+.desk-photo.pressable { --rr: 7deg; }
+.desk-slip.pressable { --rr: -4deg; }
+.mcard__note { transition: transform var(--t3) var(--ease-spring); }
+@media (hover: hover) and (pointer: fine) {
+  .mini-pol.pressable:hover { --rr: 0deg; --ty: -3px; }
+  .desk-photo.pressable:hover { --rr: 3deg; --ty: -3px; }
+  .desk-slip.pressable:hover { --rr: -1deg; --ty: -3px; }
+}
+html[data-vt="filter"]::view-transition-old(page), html[data-vt="paper"]::view-transition-old(page) { animation: vtSink var(--t2) var(--ease-io) both; }
+html[data-vt="filter"]::view-transition-new(page), html[data-vt="paper"]::view-transition-new(page) { animation: vtRise var(--t2) var(--ease-out) both; }
+html[data-vt="memory-next"]::view-transition-group(page), html[data-vt="memory-next"]::view-transition-old(page), html[data-vt="memory-next"]::view-transition-new(page),
+html[data-vt="memory-prev"]::view-transition-group(page), html[data-vt="memory-prev"]::view-transition-old(page), html[data-vt="memory-prev"]::view-transition-new(page),
+html[data-vt="memory-next"]::view-transition-group(veil), html[data-vt="memory-next"]::view-transition-old(veil), html[data-vt="memory-next"]::view-transition-new(veil),
+html[data-vt="memory-prev"]::view-transition-group(veil), html[data-vt="memory-prev"]::view-transition-old(veil), html[data-vt="memory-prev"]::view-transition-new(veil) { animation: none; }
+html[data-vt="memory-next"]::view-transition-group(mcard), html[data-vt="memory-prev"]::view-transition-group(mcard) { animation-duration: var(--t3); animation-timing-function: var(--ease-io); }
+html[data-vt="memory-next"]::view-transition-old(mcard) { animation: vtMemNextOld var(--t3) var(--ease-io) both; }
+html[data-vt="memory-next"]::view-transition-new(mcard) { animation: vtMemNextNew var(--t3) var(--ease-out) both; }
+html[data-vt="memory-prev"]::view-transition-old(mcard) { animation: vtMemPrevOld var(--t3) var(--ease-io) both; }
+html[data-vt="memory-prev"]::view-transition-new(mcard) { animation: vtMemPrevNew var(--t3) var(--ease-out) both; }
+html[data-vt="memory-next"]::view-transition-old(mcardfoot), html[data-vt="memory-prev"]::view-transition-old(mcardfoot) { animation: vtFadeOut var(--t1) linear both; }
+html[data-vt="memory-next"]::view-transition-new(mcardfoot), html[data-vt="memory-prev"]::view-transition-new(mcardfoot) { animation: vtFadeIn var(--t2) var(--ease-out) both; }
+@keyframes vtMemNextOld { to { opacity: 0; transform: translate3d(-32px,0,0) rotate(-1deg); } }
+@keyframes vtMemNextNew { from { opacity: 0; transform: translate3d(32px,0,0) rotate(1deg); } }
+@keyframes vtMemPrevOld { to { opacity: 0; transform: translate3d(32px,0,0) rotate(1deg); } }
+@keyframes vtMemPrevNew { from { opacity: 0; transform: translate3d(-32px,0,0) rotate(-1deg); } }
+
 /* ================= 尊重"减少动态效果" ================= */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0ms !important; transition-duration: .001ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }

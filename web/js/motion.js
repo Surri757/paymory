@@ -6,6 +6,7 @@ PM.motion = (function () {
   const M = {};
   const $ = (id) => doc.getElementById(id);
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  M.reduced = reduced;
   let activeVT = null;
   let io = null;
   let cio = null;
@@ -40,10 +41,13 @@ PM.motion = (function () {
     if (!live) { update(); return Promise.resolve(); }
     if (activeVT) { try { activeVT.skipTransition(); } catch (e) { /* 已经结束 */ } }
     const t = doc.startViewTransition(update);
+    // 快速连续翻页会跳过上一段转场；ready 此时按规范 reject，finished 已经统一消化，这里也要接住，避免控制台出现未处理拒绝
+    t.ready.catch(() => {});
     activeVT = t;
     return t.finished.catch(() => {}).then(() => { if (activeVT === t) activeVT = null; });
   };
   M.isLive = () => live;
+  M.isTransitioning = () => !!activeVT;
 
   /* ================= 滚动入场与数字 ================= */
   M.initObservers = function (root) {
@@ -111,7 +115,7 @@ PM.motion = (function () {
       if (el.dataset.prime) return;
       el.dataset.prime = '1';
       const target = Number(el.dataset.count) || 0;
-      el.innerHTML = ((el.dataset.prefix || '') + target.toLocaleString('zh-CN')).replace(/\d/g, '<i>0</i>');
+      el.innerHTML = ((el.dataset.prefix || '') + target.toLocaleString('zh-CN')).replace(/\d/g, '<i>0</i>').replace(/,/g, '<b class="cnt__comma" style="visibility:hidden">,</b>');
     });
   };
 
@@ -121,13 +125,15 @@ PM.motion = (function () {
     el.dataset.done = '1';
     const target = Number(el.dataset.count) || 0;
     const text = (el.dataset.prefix || '') + target.toLocaleString('zh-CN');
-    if (!el.querySelector('i')) el.innerHTML = text.replace(/\d/g, '<i>0</i>');
+    if (!el.querySelector('i')) el.innerHTML = text.replace(/\d/g, '<i>0</i>').replace(/,/g, '<b class="cnt__comma">,</b>');
     const cells = [...el.querySelectorAll('i')];
+    const commas = [...el.querySelectorAll('.cnt__comma')];
     const n = cells.length;
     const dur = reduced() ? 0 : Math.min(900, 420 + n * 110);
     const paint = (v) => {
       const s = String(v).padStart(n, ' ');
       for (let i = 0; i < n; i++) cells[i].textContent = s[i].trim();
+      commas.forEach((c) => { c.style.visibility = v >= 1000 ? 'visible' : 'hidden'; });
     };
     if (!dur) { paint(target); return; }
     const t0 = performance.now();
@@ -184,6 +190,26 @@ PM.motion = (function () {
       el.style.transition = '';
       void el.offsetWidth;
       el.style.removeProperty('--r');
+    });
+  };
+
+  M.stepMemory = function (dir) {
+    const card = $('mcard');
+    if (card.hidden || M.isTransitioning()) return;
+    const holder = card.querySelector('.mcard__note');
+    if (!holder) return;
+    const list = PM.store.list();
+    const at = list.findIndex((m) => m.id === holder.dataset.id);
+    if (at < 0) return;
+    const d = dir > 0 ? 1 : -1;
+    const next = list[(at + d + list.length) % list.length];
+    M.hap(8);
+    holder.style.transition = 'none';
+    holder.style.transform = '';
+    $('veil').style.opacity = '';
+    M.vt(d > 0 ? 'memory-next' : 'memory-prev', () => {
+      card.innerHTML = PM.ui.memoryCard(next);
+      M.name(card.querySelector('.mcard__note'), 'mcard');
     });
   };
 
@@ -317,17 +343,160 @@ PM.motion = (function () {
     toastTimer = setTimeout(() => t.classList.remove('is-on'), 2400);
   };
 
-  /** 首屏拍立得随滚动慢一点移动（视差），rAF 节流，直接写 transform */
+  /* ================= 滚动、光照与手势 ================= */
+  M.updateProgress = function () {
+    const root = $('app');
+    const rail = $('scrollProgress');
+    if (!root || !rail) return;
+    const page = root.querySelector('.page--night');
+    if (!page) { rail.hidden = true; return; }
+    rail.hidden = false;
+    const whoEl = page.querySelector('.film__it.is-on');
+    const who = whoEl ? whoEl.dataset.who : 'all';
+    const titles = who === 'all'
+      ? ['陪伴', '时间', '花销', '去向', '月份', '第一次', '留下来']
+      : ['轮廓', '第一次', '花销', '特别', '月份', '最常做', '脚印', '留下来'];
+    const sections = [...page.querySelectorAll('.rv-a, .rv-s')];
+    if (!sections.length) { rail.hidden = true; return; }
+    const box = root.getBoundingClientRect();
+    let index = 0;
+    sections.forEach((el, i) => {
+      if (el.getBoundingClientRect().top <= box.top + box.height * .44) index = i;
+    });
+    const max = Math.max(1, root.scrollHeight - root.clientHeight);
+    const p = Math.max(0, Math.min(1, root.scrollTop / max));
+    $('progressNow').textContent = String(index + 1).padStart(2, '0');
+    $('progressTotal').textContent = String(sections.length).padStart(2, '0');
+    $('progressName').textContent = titles[Math.min(index, titles.length - 1)];
+    $('progressBar').style.transform = `scaleY(${Math.max(.025, p).toFixed(3)})`;
+  };
+
+  /** 首屏拍立得与回望封面随滚动轻微移动，rAF 节流，直接写合成属性 */
   M.initParallax = function (root) {
     let raf = 0;
+    const update = () => {
+      raf = 0;
+      const p = root.querySelector('.parallax');
+      if (p && !reduced()) p.style.transform = 'translate3d(0,' + Math.min(44, root.scrollTop * .16).toFixed(1) + 'px,0)';
+      const bg = root.querySelector('.rv-a__bg');
+      if (bg && !reduced()) bg.style.transform = 'translate3d(0,' + Math.max(-24, Math.min(24, root.scrollTop * .045)).toFixed(1) + 'px,0) scale(1.08)';
+      M.updateProgress();
+    };
     root.addEventListener('scroll', () => {
       if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const p = root.querySelector('.parallax');
-        if (p && !reduced()) p.style.transform = 'translate3d(0,' + Math.min(44, root.scrollTop * .16).toFixed(1) + 'px,0)';
-      });
+      raf = requestAnimationFrame(update);
     }, { passive: true });
+  };
+
+  /** 桌面展台：光照与整机只回应指针，不在手机内拖动时抢夺操作 */
+  M.initStage = function (stage) {
+    if (!stage) return;
+    const phone = $('phone');
+    const light = stage.querySelector('.stage__light');
+    const fine = matchMedia('(hover: hover) and (pointer: fine)');
+    let rx = 0, ry = 0, lx = 0, ly = 0, raf = 0;
+    const paint = () => {
+      raf = 0;
+      phone.style.transform = `perspective(1400px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      light.style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`;
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    const reset = () => { rx = 0; ry = 0; lx = 0; ly = 0; schedule(); };
+    stage.addEventListener('pointermove', (e) => {
+      if (!fine.matches || reduced() || innerWidth <= 560 || e.pointerType !== 'mouse') { reset(); return; }
+      if (e.target.closest('.phone')) { reset(); return; }
+      const nx = (e.clientX / innerWidth - .5) * 2;
+      const ny = (e.clientY / innerHeight - .5) * 2;
+      rx = -ny * 1.5; ry = nx * 2.1; lx = nx * 36; ly = ny * 28;
+      schedule();
+    }, { passive: true });
+    stage.addEventListener('pointerleave', reset);
+  };
+
+  /** 记忆卡：左右切换、下滑放回；按钮和方向键是同一动作的等价入口 */
+  let memoryDragged = false;
+  M.consumeMemoryDrag = function () { const v = memoryDragged; memoryDragged = false; return v; };
+  M.initMemoryGestures = function () {
+    const card = $('mcard');
+    const veil = $('veil');
+    let g = null;
+    const end = (cancel) => {
+      if (!g) return;
+      const d = g; g = null;
+      const note = d.note;
+      const last = d.trail[d.trail.length - 1];
+      const first = d.trail[0];
+      const fresh = performance.now() - last.t < 80 && last.t > first.t;
+      const vx = fresh ? (last.x - first.x) / (last.t - first.t) : 0;
+      const vy = fresh ? (last.y - first.y) / (last.t - first.t) : 0;
+      note.style.transition = '';
+      note.style.transform = '';
+      veil.style.opacity = '';
+      memoryDragged = d.moved;
+      if (memoryDragged) setTimeout(() => { memoryDragged = false; }, 400);
+      if (!cancel && d.moved && Math.abs(d.dx) > Math.abs(d.dy) * 1.25 && (Math.abs(d.dx) > 64 || Math.abs(vx) > .55)) {
+        M.stepMemory(d.dx < 0 ? 1 : -1);
+      } else if (!cancel && d.dy > 0 && (d.dy > 88 || vy > .55)) {
+        M.closeMemory();
+      } else if (d.moved) {
+        note.style.transition = reduced() ? 'none' : 'transform 350ms var(--ease-spring)';
+        setTimeout(() => { note.style.transition = ''; }, 360);
+      }
+    };
+    card.addEventListener('pointerdown', (e) => {
+      if (card.hidden || e.button !== 0 || e.target.closest('button, a, input, textarea')) return;
+      const note = e.target.closest('.mcard__note');
+      if (!note || M.isTransitioning()) return;
+      g = { note, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false, trail: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
+      note.setPointerCapture(e.pointerId);
+      note.style.transition = 'none';
+    });
+    card.addEventListener('pointermove', (e) => {
+      if (!g) return;
+      g.dx = e.clientX - g.x; g.dy = e.clientY - g.y;
+      if (Math.abs(g.dx) < 4 && Math.abs(g.dy) < 4) return;
+      g.moved = true;
+      const horizontal = Math.abs(g.dx) > Math.abs(g.dy);
+      const x = horizontal ? g.dx * .82 : 0;
+      const y = horizontal ? 0 : (g.dy > 0 ? g.dy : g.dy * .12);
+      const r = horizontal ? g.dx * .006 : 0;
+      g.note.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${r.toFixed(2)}deg)`;
+      if (!horizontal) veil.style.opacity = String(Math.max(.2, 1 - y / 480));
+      const now = performance.now();
+      g.trail.push({ x: e.clientX, y: e.clientY, t: now });
+      while (g.trail.length > 2 && now - g.trail[0].t > 100) g.trail.shift();
+    });
+    card.addEventListener('pointerup', () => end(false));
+    card.addEventListener('pointercancel', () => end(true));
+  };
+
+  /** 档案封面横向翻页；下方始终有“上一份／下一份”按钮 */
+  M.initArchiveSwipe = function (root, onStep) {
+    let g = null;
+    root.addEventListener('pointerdown', (e) => {
+      const cover = e.target.closest('[data-archive-cover]');
+      if (!cover || e.button !== 0 || M.isTransitioning()) return;
+      g = { cover, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
+      cover.setPointerCapture(e.pointerId);
+    });
+    root.addEventListener('pointermove', (e) => {
+      if (!g) return;
+      g.dx = e.clientX - g.x; g.dy = e.clientY - g.y;
+      if (Math.abs(g.dx) < 5 || Math.abs(g.dx) < Math.abs(g.dy)) return;
+      g.moved = true;
+      g.cover.style.transition = 'none';
+      g.cover.style.transform = `translate3d(${(g.dx * .22).toFixed(1)}px,0,0)`;
+    });
+    const end = () => {
+      if (!g) return;
+      const d = g; g = null;
+      d.cover.style.transition = reduced() ? 'none' : 'transform 240ms var(--ease-out)';
+      d.cover.style.transform = '';
+      setTimeout(() => { d.cover.style.transition = ''; }, 250);
+      if (d.moved && Math.abs(d.dx) > 56 && Math.abs(d.dx) > Math.abs(d.dy) * 1.25) onStep(d.dx < 0 ? 1 : -1);
+    };
+    root.addEventListener('pointerup', end);
+    root.addEventListener('pointercancel', end);
   };
 
   return M;

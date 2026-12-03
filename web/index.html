@@ -12,34 +12,55 @@
   <link rel="stylesheet" href="css/parts.css">
   <link rel="stylesheet" href="css/journal.css">
   <link rel="stylesheet" href="css/night.css">
+  <link rel="stylesheet" href="css/sanctuary.css">
   <link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
-  <div class="stage">
+  <div class="stage" id="stage">
+    <div class="stage__light" aria-hidden="true"></div>
+    <span class="stage__word" aria-hidden="true">日子</span>
+
     <aside class="brand">
       <div class="brand__logo"><b>Paymory</b><span>账忘录</span></div>
-      <p class="brand__tl">记的不是账，是日子。<br>每一笔，都不白花。</p>
-      <ul class="brand__tips">
-        <li>点一张便签，看它展开</li>
-        <li>按住再松手，摸摸纸的手感</li>
-        <li>标签栏正中是"贴一张"</li>
-      </ul>
+      <p class="brand__tl">记的不是账，是日子。<br><strong>每一笔，都不白花。</strong></p>
+      <p class="brand__desc">把花销、照片和那句话，<br>留在同一张纸上。</p>
+      <nav class="brand__index" aria-label="展台导航">
+        <button class="is-on" data-stage-tab="home" aria-current="page"><span>01</span><b>本子</b><i>今天的纸</i></button>
+        <button data-stage-tab="archives"><span>02</span><b>档案夹</b><i>八段陪伴</i></button>
+        <button data-stage-tab="review"><span>03</span><b>回望</b><i>墨夜纪念册</i></button>
+        <button data-stage-tab="me"><span>04</span><b>扉页</b><i>这本子的主人</i></button>
+        <button data-world-go="youth"><span>05</span><b>净土</b><i>三处歇息之地</i></button>
+      </nav>
+      <div class="brand__foot"><span id="stageHint">2026 · 10 张记忆</span><span class="brand__keys">1—4 翻页 · N 贴一张</span></div>
     </aside>
 
-    <div class="phone">
+    <div class="desk" aria-label="桌面上的记忆">
+      <button class="desk-photo pressable" data-stage-memory="m1" aria-label="打开旺财洗澡的记忆">
+        <img src="img/bath.jpg" alt="洗完澡的旺财">
+        <span>今天 14:20</span><b>洗完香香的</b>
+      </button>
+      <button class="desk-slip pressable" data-stage-tab="review" aria-label="翻开墨夜回望">
+        <span>二〇二三 — 二〇二六</span><b>钱花掉了，<br>日子留下来了</b><i>翻开回望</i>
+      </button>
+    </div>
+
+    <div class="phone" id="phone">
       <div class="screen" id="screen" data-paper="dot" data-mood="day">
         <div class="stack">
           <main id="app" class="app"></main>
           <nav id="tabbar" class="tabbar" aria-label="主导航"></nav>
+          <aside id="scrollProgress" class="scroll-progress" aria-hidden="true" hidden>
+            <span id="progressNow">01</span><i><b id="progressBar"></b></i><span id="progressTotal">07</span><em id="progressName">陪伴</em>
+          </aside>
         </div>
 
         <div id="scrim" class="scrim"></div>
-        <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="贴一张便签" hidden></section>
+        <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="贴一张便签" tabindex="-1" hidden></section>
 
         <div id="veil" class="veil" hidden></div>
-        <article id="mcard" class="mcard" hidden></article>
+        <article id="mcard" class="mcard" tabindex="-1" hidden></article>
 
-        <div id="pveil" class="pveil" hidden>
+        <div id="pveil" class="pveil" role="dialog" aria-modal="true" aria-label="回望卡片" hidden>
           <figure class="poster"><img id="posterImg" alt="回望卡片"></figure>
           <div class="poster__bar">
             <a id="posterDl" class="btn-primary" download="paymory.png">保存图片</a>
@@ -68,6 +89,7 @@
   <script src="js/stickers.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/motion.js"></script>
+  <script src="js/sanctuary.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

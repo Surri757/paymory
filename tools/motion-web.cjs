@@ -68,6 +68,9 @@ const T500 = [0, 60, 120, 190, 260, 330, 400, 500, 640, 820];
   await vt('06b-mood-back', async () => clickAt(await C('[data-tab="home"]')), T500);
   await page.waitForTimeout(400);
 
+  const firstNote = page.locator('.card.note[data-id]').first();
+  await firstNote.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
   await vt('07-card-open', async () => clickAt(await C('.card.note[data-id]')), T440);
   await page.waitForTimeout(600);
   await L.shot(page, out + '/07b-card.png');

@@ -25,6 +25,13 @@
   --red-soft: rgba(181, 67, 47, .16);
   --card: #FFFCF4;
 
+  /* 记忆物的胶带色：只用于照片、书脊和纸签，不替代朱砂主行动色 */
+  --tape-blue: #9FC3DF;
+  --tape-green: #A9C89A;
+  --tape-yellow: #F2D488;
+  --tape-pink: #EFA9B4;
+  --tape-purple: #C3B3DE;
+
   /* 纸：随 data-paper 切换 */
   --paper: #F7F0E1;
   --dot: #D8CAA8;

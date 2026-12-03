@@ -4,21 +4,25 @@
   const S = PM.store;
   const U = PM.ui;
   const M = PM.motion;
+  const W = PM.sanctuary;
   const $ = (id) => doc.getElementById(id);
   const app = $('app');
   const tabbar = $('tabbar');
   const screen = $('screen');
 
-  PM.state = { tab: 'home', from: 'home', detail: null, opened: 'slide', paper: 'dot', who: 'all' };
+  PM.state = { tab: 'home', from: 'home', detail: null, opened: 'slide', paper: 'dot', who: 'all', filter: 'all', albumView: 'board' };
   // 每个标签页的 DOM 留在内存里：切回来不重画、图片不重新加载、滚动位置还在
   const cache = {};
   let detailEl = null;
 
-  const MAKE = { home: U.pageHome, archives: U.pageArchives, review: () => U.pageReview(PM.state.who), me: U.pageMe };
+  const MAKE = {
+    home: U.pageHome, archives: U.pageArchives, review: () => U.pageReview(PM.state.who), me: U.pageMe,
+    youth: () => W.page('youth'), worker: () => W.page('worker'), office: () => W.page('office'),
+  };
 
   PM.main = {
     state: PM.state,
-    findCard: (id) => app.querySelector('.card[data-id="' + id + '"]'),
+    findCard: (id) => app.querySelector('[data-memory-source="' + id + '"]') || app.querySelector('.card[data-id="' + id + '"]'),
     openArchive, back, openMemory, toast: (m) => M.toast(m),
   };
 
@@ -50,6 +54,29 @@
     tabbar.innerHTML = U.tabs(active);
     const night = active === 'review';
     screen.dataset.mood = night ? 'night' : 'day';
+    doc.body.dataset.page = active;
+    doc.querySelectorAll('.brand__index [data-world-go]').forEach((b) => {
+      const on = W.isWorld(active);
+      b.classList.toggle('is-on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    doc.querySelectorAll('[data-stage-tab]').forEach((b) => {
+      const on = b.dataset.stageTab === active;
+      b.classList.toggle('is-on', on);
+      if (b.closest('.brand__index')) {
+        if (on) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      }
+    });
+    const hint = $('stageHint');
+    if (hint) {
+      hint.textContent = active === 'home' ? `${S.today.getFullYear()} · ${S.list().length} 张记忆`
+        : active === 'archives' ? `${S.archives.length} 段陪伴 · 各自装订`
+        : active === 'review' ? `墨夜 · ${S.statsAll().days.toLocaleString('zh-CN')} 天`
+        : W.isWorld(active) ? `${W.name(active)} · 歇息与回忆`
+        : '演示本子 · 刷新还原';
+    }
+    M.updateProgress();
   }
 
   /* 入场分两段，围着转场走。转场期间屏幕上是静止的快照：
@@ -67,9 +94,16 @@
     if (!PM.state.detail && t === PM.state.tab) { app.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     M.hap(8);
     const was = PM.state.detail ? PM.state.from : PM.state.tab;
-    const type = PM.state.detail ? (PM.state.opened === 'hero' ? 'close' : 'pop') : (was === 'review' || t === 'review' ? 'mood' : 'tab');
+    const worldMove = W.isWorld(was) && W.isWorld(t);
+    const worldOrder = ['youth', 'worker', 'office'];
+    const worldForward = worldOrder.indexOf(t) > worldOrder.indexOf(was);
+    const moodChange = was === 'review' || t === 'review';
+    // 世界之间不整页模糊：根页面换章，同一扇场景窗与导航单独连续过渡
+    const type = PM.state.detail ? (PM.state.opened === 'hero' ? 'close' : 'pop') : (worldMove ? 'world' : moodChange ? 'mood' : 'tab');
+    if (worldMove) doc.documentElement.dataset.worldDir = worldForward ? 'forward' : 'back';
     let after = noop;
     M.vt(type, () => {
+      if (W.isWorld(was)) W.leave(app);
       if (!PM.state.detail) rememberScroll();
       dropDetail();
       PM.state.tab = t;
@@ -78,6 +112,7 @@
       show(c.el);
       app.scrollTop = c.top;
       syncChrome();
+      W.mount(c.el);
       after = enter(c.el);
     }).then(() => {
       after();
@@ -87,15 +122,50 @@
     });
   }
 
+  function setFilter(id) {
+    if (PM.state.filter === id) return;
+    M.hap(8);
+    let after = noop;
+    M.vt('filter', () => {
+      rememberScroll();
+      PM.state.filter = id;
+      delete cache.home;
+      const c = get('home');
+      c.top = 0;
+      show(c.el);
+      app.scrollTop = 0;
+      syncChrome();
+      after = enter(c.el);
+    }).then(() => after());
+  }
+
+  function setAlbumView(view) {
+    if (PM.state.albumView === view) return;
+    M.hap(8);
+    let after = noop;
+    M.vt('filter', () => {
+      rememberScroll();
+      PM.state.albumView = view;
+      delete cache.archives;
+      const c = get('archives');
+      c.top = 0;
+      show(c.el);
+      app.scrollTop = 0;
+      syncChrome();
+      after = enter(c.el);
+    }).then(() => after());
+  }
+
   /** 打开一个档案。src.kind 为 'hero' 时从贴纸展开（贴纸和封面是同一个元素），否则从右滑入 */
   function openArchive(id, src) {
     src = src || {};
-    const kind = src.kind === 'hero' && src.el ? 'hero' : 'slide';
+    const kind = src.kind === 'hero' && src.el ? 'hero' : src.kind === 'back' ? 'back' : 'slide';
     M.hap(10);
     const from = PM.state.detail ? PM.state.from : PM.state.tab;
     M.name(src.el, 'hero');
     let after = noop;
-    M.vt(kind === 'hero' ? 'open' : 'push', () => {
+    M.vt(kind === 'hero' ? 'open' : kind === 'back' ? 'pop' : 'push', () => {
+      if (W.isWorld(from)) W.leave(app);
       if (!$('mcard').hidden) { $('mcard').hidden = true; $('veil').hidden = true; }
       M.resetMemory();                         // 记忆卡还开着时直接翻档案：归还藏起来的那张便签
       if (!PM.state.detail) rememberScroll();
@@ -118,6 +188,13 @@
     });
   }
 
+  function stepArchive(dir) {
+    if (!PM.state.detail) return;
+    const i = S.archives.findIndex((a) => a.id === PM.state.detail);
+    const next = S.archives[(i + dir + S.archives.length) % S.archives.length];
+    openArchive(next.id, { kind: dir > 0 ? 'slide' : 'back' });
+  }
+
   function back() {
     if (!PM.state.detail) return;
     M.hap(10);
@@ -135,7 +212,7 @@
       app.scrollTop = c.top;
       syncChrome();
       if (hero) {
-        target = c.el.querySelector('.astick[data-id="' + id + '"] .astick__paper');
+        target = c.el.querySelector('.astick[data-archive="' + id + '"] .astick__paper');
         M.name(target, 'hero');
       }
       after = enter(c.el);
@@ -146,7 +223,11 @@
     });
   }
 
-  function openMemory(id, el) { M.openMemory(id, el); }
+  function openMemory(id, el) {
+    const source = el || app.querySelector('[data-memory-id="' + id + '"]');
+    if (source) source.dataset.memorySource = id;
+    M.openMemory(id, source);
+  }
 
   function setWho(id) {
     if (id === PM.state.who) return;
@@ -160,14 +241,24 @@
       app.scrollTop = 0;
       syncChrome();
       after = enter(c.el);
-    }).then(() => { if (PM.state.who === id) after(); });
+    }).then(() => {
+      if (PM.state.who === id) after();
+      const on = app.querySelector('.film__it.is-on');
+      const strip = app.querySelector('.film');
+      if (on && strip) strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.clientWidth) / 2, behavior: M.reduced() ? 'auto' : 'smooth' });
+    });
   }
 
   function setPaper(p) {
-    PM.state.paper = p;
-    screen.dataset.paper = p;
+    if (PM.state.paper === p) return;
     M.hap(8);
-    app.querySelectorAll('.pp').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.paper === p)));
+    const apply = () => {
+      PM.state.paper = p;
+      screen.dataset.paper = p;
+      app.querySelectorAll('.pp').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.paper === p)));
+    };
+    if (M.isTransitioning()) apply();
+    else M.vt('paper', apply);
   }
 
   /* ================= 贴一张 ================= */
@@ -178,6 +269,7 @@
     const on = $('fArc').querySelector('.chip.is-on');
     const archive = on ? on.dataset.arc : S.archives[1].id;
     S.addMemory({ archive, what, amount, note, when: new Date(S.today), kind: amount ? 'receipt' : 'line' });
+    PM.state.filter = 'all';
     delete cache.home;                          // 首页重画，新便签从最上面落下来
     if (PM.state.tab === 'home' && !PM.state.detail) {
       const c = get('home');
@@ -318,14 +410,43 @@
   app.addEventListener('click', (e) => {
     const q = (s) => e.target.closest(s);
     let n;
+    if ((n = q('[data-world-back]'))) return goTab('home');
+    if ((n = q('[data-world-go]'))) return goTab(n.dataset.worldGo);
+    if ((n = q('[data-world-pick]'))) return W.select(n);
+    if ((n = q('[data-hold-memory]'))) return W.recallMemory(n);
+    if ((n = q('[data-world-open], [data-world-open-new]'))) return openMemory(n.dataset.worldOpen || n.dataset.worldOpenNew, null);
+    if ((n = q('[data-rest-jump]'))) return W.jumpRest(app);
+    if ((n = q('[data-rest-toggle]'))) return W.toggleRest(app);
+    if ((n = q('[data-rest-stop]'))) return W.stopRest(app);
+    if ((n = q('[data-world-light]'))) return W.toggleLight(n);
+    if ((n = q('[data-world-compose]'))) return W.focusWrite(app);
+    if ((n = q('[data-world-prompt]'))) return W.usePrompt(n);
+    if ((n = q('[data-world-save]'))) {
+      const memory = W.save(app);
+      if (memory) {
+        delete cache.home;
+        M.hap([15, 40, 25]);
+        M.toast('贴好了。这是演示数据，刷新后还原');
+      }
+      return;
+    }
+    if ((n = q('[data-world-review]'))) {
+      PM.state.who = 'all';
+      delete cache.review;
+      return goTab('review');
+    }
+    if ((n = q('[data-world-home]'))) return goTab('home');
     if ((n = q('[data-back]'))) return back();
+    if ((n = q('[data-filter]'))) return setFilter(n.dataset.filter);
+    if ((n = q('[data-album-view]'))) return setAlbumView(n.dataset.albumView);
+    if ((n = q('[data-archive-step]'))) return stepArchive(Number(n.dataset.archiveStep));
     if ((n = q('[data-who]'))) return setWho(n.dataset.who);
-    if ((n = q('.astick'))) return openArchive(n.dataset.id, { el: n.querySelector('.astick__paper'), kind: 'hero' });
+    if ((n = q('.astick'))) return openArchive(n.dataset.archive, { el: n.querySelector('.astick__paper'), kind: 'hero' });
     if ((n = q('.flash'))) return openArchive(n.dataset.archive, { kind: 'slide' });
     if ((n = q('.mini'))) return openMemory(n.dataset.id, null);
     if ((n = q('.card.note[data-id]'))) return openMemory(n.dataset.id, n);
     if ((n = q('.pp'))) return setPaper(n.dataset.paper);
-    if ((n = q('.lines__r[data-id], .dl[data-id], .dot[data-id]'))) return openArchive(n.dataset.id, { kind: 'slide' });
+    if ((n = q('.lines__r[data-id], .dl[data-id], .dot[data-id], .mini-pol[data-id]'))) return openArchive(n.dataset.id, { kind: 'slide' });
     if ((n = q('[data-poster]'))) return showPoster(n.dataset.poster);
     if ((n = q('[data-toast]'))) return M.toast(n.dataset.toast);
   });
@@ -333,15 +454,31 @@
   app.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); }
   });
+  app.addEventListener('input', (e) => {
+    if (e.target.matches('[data-world-note]')) W.clearInput(e.target);
+  });
   tabbar.addEventListener('click', (e) => {
     if (e.target.closest('[data-compose]')) return M.openSheet();
     const b = e.target.closest('[data-tab]');
     if (b) goTab(b.dataset.tab);
   });
 
+  $('stage').addEventListener('click', (e) => {
+    const world = e.target.closest('[data-world-go]');
+    // 页面里的净土入口由 app 自己处理；只接收展台外的入口，避免一次点击冒泡后导航两次、把第一段转场跳过
+    if (world && !app.contains(world)) return goTab(world.dataset.worldGo);
+    const memory = e.target.closest('[data-stage-memory]');
+    if (memory) return openMemory(memory.dataset.stageMemory, null);
+    const tab = e.target.closest('[data-stage-tab]');
+    if (tab) return goTab(tab.dataset.stageTab);
+  });
+
   $('scrim').addEventListener('click', () => M.closeSheet());
   $('veil').addEventListener('click', () => M.closeMemory());
   $('mcard').addEventListener('click', (e) => {
+    if (M.consumeMemoryDrag()) return;
+    const step = e.target.closest('[data-memory-step]');
+    if (step) return M.stepMemory(Number(step.dataset.memoryStep));
     const b = e.target.closest('[data-archive]');
     if (b) return openArchive(b.dataset.archive, { kind: 'slide' });
     // 记忆卡的容器铺满整屏：点在卡片和下面那一栏以外的地方，就是"轻点旁边"
@@ -350,15 +487,40 @@
   $('pveil').addEventListener('click', (e) => { if (!e.target.closest('.poster') && !e.target.closest('.poster__bar')) hidePoster(); });
   $('posterX').addEventListener('click', hidePoster);
   doc.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (!$('pveil').hidden) return hidePoster();
-    if (!$('mcard').hidden) return M.closeMemory();
-    if (M.sheetOpen()) return M.closeSheet();
+    if (e.key === 'Escape') {
+      if (!$('pveil').hidden) return hidePoster();
+      if (!$('mcard').hidden) return M.closeMemory();
+      if (M.sheetOpen()) return M.closeSheet();
+      return;
+    }
+    if (e.target.matches('input, textarea, [contenteditable="true"]')) return;
+    if (!$('mcard').hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      return M.stepMemory(e.key === 'ArrowRight' ? 1 : -1);
+    }
+    if (!$('pveil').hidden || M.sheetOpen()) return;
+    if (e.key.toLowerCase() === 'n') { e.preventDefault(); return M.openSheet(); }
+    const tabs = ['home', 'archives', 'review', 'me'];
+    const i = Number(e.key) - 1;
+    if (i >= 0 && i < tabs.length) { e.preventDefault(); goTab(tabs[i]); }
   });
 
   const sheet = $('sheet');
   sheet.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) return M.closeSheet();
+    const quick = e.target.closest('[data-amt]');
+    if (quick) {
+      $('fAmt').value = quick.dataset.amt;
+      sheet.querySelectorAll('.quick-amounts button').forEach((b) => b.classList.toggle('is-on', b === quick));
+      M.hap(8);
+      return;
+    }
+    if (e.target.closest('[data-zero]')) {
+      $('fAmt').value = '0';
+      sheet.querySelectorAll('.quick-amounts button').forEach((b) => b.classList.toggle('is-on', b.hasAttribute('data-zero')));
+      M.hap(8);
+      return;
+    }
     const chip = e.target.closest('.chip[data-arc]');
     if (chip) {
       sheet.querySelectorAll('.chip').forEach((c) => c.classList.toggle('is-on', c === chip));
@@ -374,6 +536,9 @@
       return M.toast('感应到了一笔支付');
     }
     if (e.target.closest('[data-save]')) return save();
+  });
+  sheet.addEventListener('input', (e) => {
+    if (e.target.id === 'fAmt') sheet.querySelectorAll('.quick-amounts button').forEach((b) => b.classList.remove('is-on'));
   });
 
   /* ================= 启动 ================= */
@@ -394,6 +559,10 @@
     M.initObservers(app);
     M.initSheet();
     M.initParallax(app);
+    M.initStage($('stage'));
+    M.initMemoryGestures();
+    M.initArchiveSwipe(app, stepArchive);
+    W.init(doc);
     sheet.innerHTML = U.sheet();
     syncChrome();
     const c = get('home');

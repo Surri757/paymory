@@ -74,7 +74,7 @@ async function tap(page, sel) {
   await page.waitForTimeout(1900);
   await snap('11-review-cover');
   for (let i = 1; i <= 6; i++) {
-    await page.evaluate(() => { const a = document.getElementById('app'); const el = document.querySelectorAll('.rv-s')[0]; a.scrollTop += el ? Math.round(el.offsetHeight * .98) : 700; });
+    await page.evaluate((index) => { const el = document.querySelectorAll('.rv-s')[index]; if (el) el.scrollIntoView({ block: 'start' }); }, i - 1);
     await page.waitForTimeout(1500);
     await snap('12-review-' + i);
   }
@@ -85,7 +85,7 @@ async function tap(page, sel) {
   await page.waitForTimeout(1700);
   await snap('13-who-laowang');
   for (let i = 1; i <= 4; i++) {
-    await page.evaluate(() => { const a = document.getElementById('app'); const el = document.querySelectorAll('.rv-s')[0]; a.scrollTop += el ? Math.round(el.offsetHeight * .98) : 700; });
+    await page.evaluate((index) => { const el = document.querySelectorAll('.rv-s')[index]; if (el) el.scrollIntoView({ block: 'start' }); }, i - 1);
     await page.waitForTimeout(1500);
     await snap('14-who-' + i);
   }

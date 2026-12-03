@@ -66,7 +66,8 @@ PM.store = (function () {
     barber: [0, 60, 0, 60, 0, 0, 60, 0, 0, 60, 0, 0],
   };
 
-  const list = () => memories.slice().sort((a, b) => b.when - a.when);
+  // 同一演示时间戳下连续贴多张时，后创建的仍排在最前；否则第二张起会藏在旧便签后面
+  const list = () => memories.slice().sort((a, b) => (b.when - a.when) || (Number(b.id.slice(1)) - Number(a.id.slice(1))));
   const getArchive = (id) => byId[id];
   const getMemory = (id) => memories.find((m) => m.id === id);
   const ofArchive = (id) => list().filter((m) => m.archive === id);

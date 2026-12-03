@@ -25,6 +25,7 @@ const CHECKS = [
   { id: 'contrast', file: 'contrast-audit.cjs', group: 'static' },
   { id: 'icons', file: 'icon-audit.cjs', group: 'static' },
   { id: 'store', file: 'store-test.cjs', group: 'static' },
+  { id: 'font-coverage', file: 'font-coverage.cjs', group: 'static' },
   { id: 'thumbs', file: 'img-thumbs.cjs', group: 'static', args: ['--check'] },
   { id: 'whitespace', kind: 'builtin', group: 'static' },
   { id: 'grid', file: 'grid-audit.cjs', group: 'static', ratchet: true },

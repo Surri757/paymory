@@ -20,6 +20,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - 桌面是“深色桌面上摆一台手机”的展台，带展台导航、桌面照片和指针光照；≤560px 去掉展台，整屏就是本子。
 - 主标签：本子 / 档案夹 / 回望 / 扉页；标签栏正中“贴一张”。另有课后天台 / 交班以后 / 城市书房三处净土，从扉页或展台进入。
 - 字体：霞鹜文楷（97 个 unicode-range 切片，在 `fonts/lxgw/`），大数字用 Noto Serif SC 600 拉丁切片。不引外部字体。字体 CSS 用 `index.html` 里的 `<link>` 先于 `tokens.css` 加载，**不要改回 `@import`**（会多一个串行来回）。启动时纸和照片先显，字由 `is-font-wait` 藏到字体加载或 1.5s 超时。
+- **字体重切分（B13，已完成）**：首屏只拉一片关键片 `fonts/lxgw/files-v2/lxgwwenkai-regular-critical.woff2`（应用文本用到的字，905 字约 179 kB），其余 97 片仍在 `files/` 里懒加载，但它们的 `unicode-range` 已去掉关键片的字。改文案或演示数据后如果新增了字，必须重切：解析 `lxgwwenkai-regular.css` 的 97 个 `@font-face` → 应用文本字符集 ∩ 各片 range → 逐片子集化到 `files-v2/tmp-*.woff2` → `fontTools.merge` 合并成关键片 → 重写 CSS（关键片在前，其余分片 range 减去关键集）→ 跑 `node tools/font-coverage.cjs` 与 `node tools/fonts-reveal.cjs`。**不要手改这份 CSS**。
 - 图片：原图在 `web/img/`，五档缩略图在 `web/img/thumb/`（96 / 192 / 240 / 320 / 480），由 `tools/img-thumbs.cjs` 生成，`thumb/manifest.json` 记录源图哈希与档位字节；小头像、小拍立得、贴纸册用 `PM.ui.img(src, alt, lazy, [1x, 2x])`（也接受单数字，自动配 `w*2`），便签里的大拍立得和档案封面继续用原图。新增照片后跑 `node tools/img-thumbs.cjs` 再 `--check`。
 - 颜色只从 `tokens.css` 取：墨三档、朱砂 `--red #B5432F`、纸、墨夜的金与奶白。淡墨 `--muted-on-paper / --ink-3 #7A6A52` 用于要读的小字，纸上对比度 ≥ 4.5:1；牛皮纸用更深的 `#6B5B45` 与朱砂 `#A23B28`；墨夜淡奶白 `--cream-3 #9A8A70`。不要为了“更淡”破坏对比度，`tools/contrast-audit.cjs` 是硬闸门。
 - 全部是演示数据，在 `js/data.js` 的 `PM.store` 里，“今天”取当天，不落库。`tools/break-ui.cjs` 靠 data.js 里的 `__PAYMORY_FIXTURE_ANCHOR__` 注入最坏数据；不要删那行锚点。
@@ -88,7 +89,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 | 命令 | 做什么 |
 |---|---|
-| `node tools/audit-all.cjs` | **总入口**：全部 28 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/audit-all.cjs` | **总入口**：全部 29 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
 | `node tools/perf-web.cjs` | H2 + 文本压缩 + 4x CPU + Slow 4G，主机 CPU 校准 + 预热 1 次 + 测 5 次取中位数；CPU 类指标按实测主机漂移归一化，网络类直接比；和 `tools/perf-baseline.json` 比。`--gpu --tag=gpu` 看 GPU 帧间隔，`--update` 只在有意的性能改动后刷新基线 |
 | `node tools/fonts-reveal.cjs` | CDP 真实帧验“纸先出、字等字体”：慢字体 / 1.5s 超时 / 即时三组，标题区域按像素查墨 |
 | `node tools/pwa-web.cjs` | 自带静态服务验 manifest / 图标 / SW 注册 / 完整离线缓存 / 断网重载 / 更新提示与激活刷新；不依赖开发服务器 |
@@ -104,6 +105,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | `node tools/sanctuary-web.cjs` / `sanctuary-motion.cjs` | 三处净土功能断言与逐帧 |
 | `node tools/atmosphere-web.cjs` | 氛围层合同：画布在且尺寸对、帧在走、指针回应、换景不叠 loop、reduced 静止、屏外停笔、离开拆干净；附 4x CPU 下展台/墨夜/净土滚动帧间隔探针 |
 | `node tools/store-test.cjs` | 数据层单测：聚合由记忆推导、新增/删除即时重算、导出/清空/导入往返、坏备份被拒、错误上报端点只允许 http(s) 且拒绝本机与内网 |
+| `node tools/font-coverage.cjs` | 字体重切分验收：应用文本全部落在关键片、关键片文件存在、其余分片的 range 不再包含关键片的字 |
 | `node tools/launch-web.cjs` | 上线能力：首跑引导、新建档案、落盘后刷新仍在、导出/清空/导入往返、隐私页可达、存不了数据时明确告知 |
 | `node tools/interaction-web.cjs` / `touch-mobile.cjs` | 交互断言 / CDP 真实触摸 |
 | `node tools/poster-test.cjs` | 分享卡片全流程并导出原图 |

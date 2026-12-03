@@ -95,7 +95,7 @@ async function tap(page, sel) {
   await page.waitForTimeout(900);
   await snap('15-me');
 
-  console.log('errors:', JSON.stringify(s.errors));
+  L.finish(s.errors);
   await s.browser.close();
 
   for (let i = 0; i < shots.length; i += 8) {

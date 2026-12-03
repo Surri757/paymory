@@ -132,6 +132,6 @@ const T500 = [0, 60, 120, 190, 260, 330, 400, 500, 640, 820];
   await put('09-press', [{ t: 0, data: rest }, ...hov, ...dn, ...up], { cols: 6, cellW: 300 });
   if (!(await page.evaluate(() => document.getElementById('mcard').hidden))) { await page.evaluate(() => PM.motion.closeMemory()); await page.waitForTimeout(700); }
 
-  console.log('errors:', JSON.stringify(s.errors));
+  L.finish(s.errors);
   await s.browser.close();
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

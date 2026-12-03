@@ -68,23 +68,25 @@ PM.store = (function () {
 
   // 同一演示时间戳下连续贴多张时，后创建的仍排在最前；否则第二张起会藏在旧便签后面
   const list = () => memories.slice().sort((a, b) => (b.when - a.when) || (Number(b.id.slice(1)) - Number(a.id.slice(1))));
-  const getArchive = (id) => byId[id];
+  const getArchive = (id) => byId[id] || { id, name: '未归档', kind: '记忆', since: today, total: 0, count: 0, img: '', tape: '#C3B3DE', first: '', verb: '', quote: '', menu: [], marks: [] };
   const getMemory = (id) => memories.find((m) => m.id === id);
   const ofArchive = (id) => list().filter((m) => m.archive === id);
   const addMemory = (m) => { m.id = 'm' + (++seq); m.when = m.when || new Date(today); memories.push(m); return m; };
 
   function stats(id) {
     const a = byId[id];
+    if (!a) return { days: 0, total: 0, count: 0, avg: 0, first: today, last: today };
     const ms = ofArchive(id);
     return {
-      days: daysSince(a.since), total: a.total, count: a.count, avg: Math.round(a.total / a.count),
+      days: daysSince(a.since), total: a.total, count: a.count, avg: a.count > 0 ? Math.round(a.total / a.count) : 0,
       first: a.since, last: ms.length ? ms[0].when : a.since,
     };
   }
   function statsAll() {
-    const first = archives.reduce((min, a) => (a.since < min ? a.since : min), archives[0].since);
+    const first = archives.length ? archives.reduce((min, a) => (a.since < min ? a.since : min), archives[0].since) : today;
     return {
-      days: daysSince(first), total: archives.reduce((s, a) => s + a.total, 0),
+      days: archives.length ? daysSince(first) : 0,
+      total: archives.reduce((s, a) => s + a.total, 0),
       count: archives.reduce((s, a) => s + a.count, 0),
     };
   }
@@ -100,7 +102,7 @@ PM.store = (function () {
   }
   function monthTotal(id) { return (months[id] || []).reduce((s, v) => s + v, 0); }
   function allMonthTotal() {
-    return Array.from({ length: 12 }, (_, i) => archives.reduce((s, a) => s + months[a.id][i], 0));
+    return Array.from({ length: 12 }, (_, i) => archives.reduce((s, a) => s + ((months[a.id] || [])[i] || 0), 0));
   }
 
   /* ---------- 日期与数字的写法 ---------- */
@@ -122,6 +124,7 @@ PM.store = (function () {
     return () => { s = Math.imul(s ^ (s >>> 15), 2246822519); s = Math.imul(s ^ (s >>> 13), 3266489917); return ((s ^= s >>> 16) >>> 0) / 4294967296; };
   }
 
+  // __PAYMORY_FIXTURE_ANCHOR__ — tools/break-ui.cjs 在这里注入测试数据；不要删除或改这一行
   return {
     archives, today, daysSince, list, getArchive, getMemory, ofArchive, addMemory,
     stats, statsAll, groups, months, monthTotal, allMonthTotal, rng,

@@ -1,7 +1,7 @@
 // Paymory 三处净土：确定性逐帧验收（只使用步进器，不用连拍判断转场）
 const fs = require('fs');
 const path = require('path');
-const { open, installStepper, sheet, shot, center } = require('./lib.cjs');
+const { open, installStepper, sheet, shot, center, finish } = require('./lib.cjs');
 const OUT = path.join(__dirname, 'out', 'sanctuary-motion');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -81,5 +81,6 @@ fs.mkdirSync(OUT, { recursive: true });
     await browser.close();
   }
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ results, errors }, null, 2));
-  process.exitCode = results.some((r) => !r.pass) ? 1 : 0;
+  finish(errors);
+  process.exitCode = results.some((r) => !r.pass) || errors.length ? 1 : 0;
 })();

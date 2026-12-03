@@ -1,7 +1,7 @@
 // Paymory 三处净土第二版：生活内容、原生横滑、物件记忆、歇息与保存验收
 const fs = require('fs');
 const path = require('path');
-const { open, grid, center } = require('./lib.cjs');
+const { open, grid, center, finish } = require('./lib.cjs');
 const URL = 'http://127.0.0.1:8377/web/index.html';
 const OUT = path.join(__dirname, 'out', 'sanctuary');
 fs.mkdirSync(OUT, { recursive: true });
@@ -278,5 +278,6 @@ fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ results, errors }, null, 2));
   const failed = results.filter((r) => !r.pass);
   console.log('\n' + (results.length - failed.length) + '/' + results.length + ' checks passed');
-  process.exitCode = failed.length ? 1 : 0;
+  finish(errors);
+  process.exitCode = failed.length || errors.length ? 1 : 0;
 })();

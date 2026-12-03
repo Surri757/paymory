@@ -52,7 +52,6 @@ const out = path.resolve(__dirname, 'out/web-motion-v2');
   await page.waitForTimeout(250);
   await vt('17-archive-next', () => click('[data-archive-step="1"]'), [0, 50, 100, 150, 200, 260, 350, 520]);
 
-  console.log('errors:', JSON.stringify(s.errors));
-  if (s.errors.length) throw new Error(s.errors.join('\n'));
+  L.finish(s.errors);
   await s.browser.close();
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

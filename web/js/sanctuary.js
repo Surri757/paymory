@@ -109,7 +109,7 @@ PM.sanctuary = (function () {
 
   function memoryBlock(world) {
     const { memory: m, archive: a, pick } = current(world);
-    return `<article class="world-recall" data-recall><div class="world-recall__picture"><button class="world-recall__photo pressable" data-hold-memory data-memory-id="${m.id}" aria-expanded="false" aria-controls="recall-${world}" aria-label="按住照片，或轻点展开${esc(m.what)}"><img src="${m.photo || a.img}" alt="${esc(m.what)}" width="720" height="540" loading="lazy" decoding="async" data-recall-img><span class="world-recall__hold"><i>按住，翻回那天</i><b><span data-hold-progress></span></b></span></button><span class="world-recall__pin" aria-hidden="true"></span></div><div class="world-recall__paper"><p class="world-recall__date" data-recall-meta>${S.relDay(m.when)} · ${esc(a.name)}</p><h3 data-recall-title>${esc(m.what)}</h3><p class="world-recall__caption" data-recall-caption>${esc(pick.caption)}</p><div class="world-recall__story" id="recall-${world}" data-recall-story hidden><span class="world-recall__fold" aria-hidden="true"></span><p data-recall-note>${esc(m.note || pick.caption)}</p><div><span data-recall-amount>${m.amount ? S.money(m.amount) : '没花钱'}</span><button class="pressable" data-world-open="${m.id}">打开这张记忆${U.icon('chev')}</button></div></div><p class="world-recall__hint">轻点也可以，不必一直按着</p></div></article>`;
+    return `<article class="world-recall" data-recall><div class="world-recall__picture"><button class="world-recall__photo pressable" data-hold-memory data-memory-id="${m.id}" aria-expanded="false" aria-controls="recall-${world}" aria-label="按住，翻回那天：${esc(m.what)}"><img src="${m.photo || a.img}" alt="${esc(m.what)}" width="720" height="540" loading="lazy" decoding="async" data-recall-img><span class="world-recall__hold"><i>按住，翻回那天</i><b><span data-hold-progress></span></b></span></button><span class="world-recall__pin" aria-hidden="true"></span></div><div class="world-recall__paper"><p class="world-recall__date" data-recall-meta>${S.relDay(m.when)} · ${esc(a.name)}</p><h3 data-recall-title>${esc(m.what)}</h3><p class="world-recall__caption" data-recall-caption>${esc(pick.caption)}</p><div class="world-recall__story" id="recall-${world}" data-recall-story hidden><span class="world-recall__fold" aria-hidden="true"></span><p data-recall-note>${esc(m.note || pick.caption)}</p><div><span data-recall-amount>${m.amount ? S.money(m.amount) : '没花钱'}</span><button class="pressable" data-world-open="${m.id}">打开这张记忆${U.icon('chev')}</button></div></div><p class="world-recall__hint">轻点也可以，不必一直按着</p></div></article>`;
   }
 
   function memory(world) {
@@ -173,7 +173,7 @@ PM.sanctuary = (function () {
     const { memory: m, archive: a, pick } = current(world);
     root.querySelectorAll('[data-world-pick]').forEach((b) => { const on = b === button; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
     const recall = root.querySelector('[data-recall]'); const photo = recall.querySelector('[data-hold-memory]');
-    photo.dataset.memoryId = m.id; photo.setAttribute('aria-expanded', 'false'); photo.setAttribute('aria-label', '按住照片，或轻点展开' + m.what);
+    photo.dataset.memoryId = m.id; photo.setAttribute('aria-expanded', 'false'); photo.setAttribute('aria-label', '按住，翻回那天：' + m.what);
     recall.classList.remove('is-recalled');
     const image = recall.querySelector('[data-recall-img]'); image.src = m.photo || a.img; image.alt = m.what;
     recall.querySelector('[data-recall-meta]').textContent = S.relDay(m.when) + ' · ' + a.name;

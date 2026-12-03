@@ -11,6 +11,7 @@
 .film__it { flex: none; width: 54px; display: grid; justify-items: center; gap: 6px; font-size: 11px; color: var(--cream-3); }
 .film__it img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; filter: grayscale(.75) brightness(.66);
   transition: filter var(--t2) ease-out, transform var(--t2) var(--ease-out), box-shadow var(--t2) ease-out; }
+.film__it span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .film__it .ic { width: 44px; height: 44px; padding: 11px; border-radius: 50%; border: 1px dashed var(--nline); color: var(--cream-3);
   transition: color var(--t2) ease-out, border-color var(--t2) ease-out, transform var(--t2) var(--ease-out); }
 .film__it.is-on { color: var(--gold); }
@@ -44,11 +45,14 @@
 .scatter .mini-pol:nth-child(2) { left: 29%; top: 0; }
 .scatter .mini-pol:nth-child(3) { left: 58%; top: 34px; }
 .scatter .mini-pol.is-top { left: 25%; top: 48px; width: 128px; opacity: 1; filter: none; z-index: 2; }
+.scatter--few { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.scatter--few .mini-pol { position: relative; left: auto; top: auto; }
 .in .scatter .mini-pol { animation: dropIn .64s var(--ease-sheet) calc(var(--i) * 70ms) both; }
 
 /* 陪伴：几段陪伴加在一起是多少年，八条金线按天数排长短 */
 .lines { display: grid; gap: 10px; width: 100%; margin-top: 24px; }
-.lines__r { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: 10px; height: 24px; font-size: 14px; color: var(--cream-2); text-align: left; }
+.lines__r { display: grid; grid-template-columns: 96px minmax(0, 1fr) 56px; align-items: center; gap: 10px; height: 24px; font-size: 14px; color: var(--cream-2); text-align: left; }
+.lines__n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lines__b { position: relative; height: 6px; border-radius: 3px; background: rgba(230, 198, 132, .12); overflow: hidden; }
 .lines__b::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: var(--w); border-radius: 3px; background: var(--gold); opacity: .84;
   transform: scaleX(0); transform-origin: 0 50%; transition: transform .9s var(--ease-sheet); transition-delay: calc(var(--i) * 60ms); }
@@ -59,10 +63,13 @@
 /* 总额：一张长小票从上往下打印出来。墨夜里唯一的一张亮纸 */
 .rv-ticket { position: relative; width: 100%; max-width: 318px; margin-top: 32px; padding: 16px 16px 24px; background: #F4EBD9; color: #3B3228;
   transform: rotate(-.6deg); box-shadow: 0 26px 44px -16px rgba(0, 0, 0, .7); }
-.rv-ticket__h { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; margin-bottom: 8px; font-size: 15px;
+.rv-ticket__h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 8px; font-size: 15px;
   border-bottom: 1px dashed rgba(59, 50, 40, .32); }
-.rv-ticket__h span { font-size: 12px; color: #86765F; }
+.rv-ticket__h > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.rv-ticket__h span { flex: none; font-size: 12px; color: #86765F; }
 .rv-ticket__r { display: flex; justify-content: space-between; font-size: 14px; line-height: 2.05; font-variant-numeric: tabular-nums; opacity: 0; }
+.rv-ticket__r > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.rv-ticket__r > span:last-child { flex: none; padding-left: 12px; }
 .in .rv-ticket__r { animation: print .28s ease-out calc(var(--i) * 55ms) forwards; }
 .rv-ticket__t { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 10px; font-size: 16px;
   border-top: 1.5px solid rgba(59, 50, 40, .62); }
@@ -74,9 +81,10 @@
 .dot { width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--c); opacity: 0; transform: scale(.3); pointer-events: none; }
 .in .dot { animation: dotIn .44s var(--ease-spring) calc(var(--i) * 9ms) forwards; }
 .dots-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; width: 100%; }
-.dl { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 9px; min-height: 40px; font-size: 14px; color: var(--cream-2); text-align: left; }
+.dl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 44px; font-size: 14px; color: var(--cream-2); text-align: left; }
 .dl img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-.dl b { font-weight: 600; color: var(--cream); font-family: var(--font-num); }
+.dl span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl b { flex: none; font-weight: 600; color: var(--cream); font-family: var(--font-num); }
 
 /* 墨迹：三年 × 十二个月，格子高矮是那个月花掉的钱。只有说到的那根是亮的 */
 .ink12 { display: grid; gap: 10px; width: 100%; margin-top: 10px; }
@@ -97,12 +105,12 @@
 .tl::before { background: var(--nline); }
 .tl::after { background: var(--gold); transform: scaleY(0); transform-origin: 50% 0; transition: transform 1.5s var(--ease-io) .1s; }
 .in .tl::after { transform: none; }
-.tl__i { position: relative; display: grid; grid-template-columns: 56px 56px 1fr; align-items: center; gap: 12px; min-height: 86px;
+.tl__i { position: relative; display: grid; grid-template-columns: 56px 56px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 86px;
   opacity: 0; transform: translate3d(0, 14px, 0); }
 .in .tl__i { animation: rise .5s var(--ease-out) calc(var(--i) * 70ms + .2s) forwards; }
 .tl__d { font-family: var(--font-num); font-weight: 600; font-size: 12px; color: var(--cream-3); }
 .tl .mini-pol { position: relative; width: 52px; padding: 3px 3px 10px; opacity: 1; filter: brightness(.88); }
-.tl__t { font-size: 15px; line-height: 1.5; color: var(--cream-2); }
+.tl__t { min-width: 0; font-size: 15px; line-height: 1.5; color: var(--cream-2); overflow-wrap: anywhere; }
 .tl__t b { display: block; font-weight: 400; font-size: 17px; color: var(--cream); }
 
 /* 单档案：满屏照片压暗，名字落在下面 */
@@ -123,6 +131,11 @@
 .in .two-pol .mini-pol { animation: polIn .6s var(--ease-sheet) calc(var(--i) * 130ms) forwards; }
 .two-pol__arc { position: absolute; left: 50%; top: 40px; width: 48px; height: 48px; margin-left: -24px; }
 .two-pol__arc svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; }
+@media (max-width: 360px) {
+  .two-pol { flex-direction: column; align-items: center; gap: 20px; }
+  .two-pol__arc { display: none; }
+  .two-pol .mini-pol { width: min(100%, 180px); }
+}
 .two-pol__arc path { stroke-dasharray: 1; stroke-dashoffset: 1; vector-effect: non-scaling-stroke; }
 .in .two-pol__arc path { animation: draw .5s var(--ease-out) .45s forwards; }
 

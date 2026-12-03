@@ -69,5 +69,6 @@ const path = require('node:path');
     passed.forEach((x) => console.log('PASS', x));
   } finally {
     await browser.close();
+    L.finish(errors);
   }
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -31,6 +31,6 @@ const out = path.resolve(__dirname, 'out/web-mobile');
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);
 
   await L.grid(files, out + '/grid.jpg', { cols: 6, cellW: 250 });
-  console.log('errors:', JSON.stringify(s.errors));
+  L.finish(s.errors);
   await s.browser.close();
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

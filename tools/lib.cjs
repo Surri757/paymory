@@ -11,8 +11,9 @@ const Module = require('module');
   process.env.NODE_PATH = [path.join(root, '@playwright', 'cli', 'node_modules'), root].join(path.delimiter);
   Module._initPaths();
 })();
-const { chromium } = require('playwright');
+const { chromium, webkit, firefox } = require('playwright');
 const sharp = require('sharp');
+const ENGINES = { chromium, webkit, firefox };
 
 /** 找 playwright-cli 已安装的 Chromium（全局 playwright 库自带的版本号对不上） */
 function findChrome() {
@@ -29,10 +30,12 @@ function findChrome() {
   return undefined;
 }
 
-/** 打开页面并收集控制台错误 */
+/** 打开页面并收集控制台错误。engine 可选 chromium / webkit / firefox；后两者用 Playwright 对应内核，不能用 CDP */
 async function open(url, opts = {}) {
-  const { width = 390, height = 844, mobile = true, scale = 2 } = opts;
-  const browser = await chromium.launch({ executablePath: findChrome() });
+  const { width = 390, height = 844, mobile = true, scale = 2, engine = 'chromium' } = opts;
+  const api = ENGINES[engine];
+  if (!api) throw new Error('unknown engine: ' + engine);
+  const browser = await api.launch(engine === 'chromium' ? { executablePath: findChrome() } : {});
   const ctx = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: scale,
@@ -42,9 +45,10 @@ async function open(url, opts = {}) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text() + (m.location().url ? ' @ ' + m.location().url : '')); });
+  if (opts.setup) await opts.setup({ page, ctx });
   await page.goto(url, { waitUntil: 'load' });
-  return { browser, ctx, page, errors };
+  return { browser, ctx, page, errors, engine };
 }
 
 /** 用 CDP screencast 抓合成器真实输出帧（带时间戳）。注意：View Transition 进行期间它不出帧 */
@@ -242,4 +246,14 @@ async function rect(locator) {
   return { x: Math.floor(b.x), y: Math.floor(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) };
 }
 
-module.exports = { open, recorder, burst, sheet, shot, grid, pick, center, rect, installStepper };
+/** 统一收口：控制台或页面错误必须变成非零退出码，不能只打印一句就退成 0 */
+function finish(errors) {
+  if (errors && errors.length) {
+    console.error('errors:', JSON.stringify(errors));
+    process.exitCode = 1;
+  } else {
+    console.log('errors: []');
+  }
+}
+
+module.exports = { open, recorder, burst, sheet, shot, grid, pick, center, rect, installStepper, ENGINES, finish };

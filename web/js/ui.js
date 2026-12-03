@@ -45,7 +45,9 @@ PM.ui = (function () {
     const angle = ((h >> 3) % 9) - 4;
     return `<span class="tape" data-pat="${h % 4}" style="--tp:${a ? a.tape : '#F2D488'};left:${left}%;--a:${angle}deg;${extra || ''}"></span>`;
   }
-  const pstick = (a, size) => `<span class="pstick" style="--ps:${size || 24}px"><img src="${a.img}" alt="" loading="lazy" decoding="async"></span>`;
+  const pstick = (a, size) => a && a.img
+    ? `<span class="pstick" style="--ps:${size || 24}px"><img src="${a.img}" alt="" loading="lazy" decoding="async"></span>`
+    : `<span class="pstick pstick--empty" style="--ps:${size || 24}px" aria-hidden="true"></span>`;
   const img = (src, alt, lazy) => `<img src="${src}" alt="${esc(alt || '')}"${lazy ? ' loading="lazy"' : ''} decoding="async">`;
   // 等宽数字容器：JS 会把每一位数字套进定宽小格，滚动计数不抖
   const count = (n, extra) => `<span class="cnt" data-count="${n}"${extra || ''}>${n.toLocaleString('zh-CN')}</span>`;
@@ -59,12 +61,12 @@ PM.ui = (function () {
     const k = m.kind || (m.amount ? 'receipt' : 'line');
     if (k === 'polaroid') {
       return `<figure class="ph">${img(m.photo || a.img, m.what, true)}</figure>
-        <div class="ph-cap"><span class="ph-cap__t">${esc(m.what)}</span>${amt(m)}</div>
+        <div class="ph-cap"><span class="ph-cap__t" id="what-${m.id}">${esc(m.what)}</span>${amt(m)}</div>
         ${head(m, a)}${m.nth ? `<div class="ph-foot">${badge(m)}</div>` : ''}${memo(m)}`;
     }
     if (k === 'ticket') {
       return `<figure class="ph ph--wide">${img(m.photo || a.img, m.what, true)}</figure>
-        <div class="tk__main"><h3 class="note__what note__what--lg">${esc(m.what)}</h3>
+        <div class="tk__main"><h3 class="note__what note__what--lg" id="what-${m.id}">${esc(m.what)}</h3>
           <p class="tk__sub">${esc(a.name)} · 第 ${m.nth || 1} 场</p>${memo(m)}</div>
         <div class="tk__div" aria-hidden="true"></div>
         <div class="tk__stub"><span class="tk__seat">${esc(m.seat || '')}</span>${amt(m)}</div>
@@ -72,16 +74,16 @@ PM.ui = (function () {
     }
     if (k === 'stamp') {
       return `${head(m, a)}
-        <div class="st-row"><div class="st-txt"><h3 class="note__what">${esc(m.what)}</h3><p class="tk__sub">${esc(a.kind)} · 每月自动</p></div>
+        <div class="st-row"><div class="st-txt"><h3 class="note__what" id="what-${m.id}">${esc(m.what)}</h3><p class="tk__sub">${esc(a.kind)} · 每月自动</p></div>
           <span class="stamp"><i>已续</i></span></div>
         <div class="note__total"><span class="note__tl">合计</span>${amt(m)}</div>${memo(m)}`;
     }
     if (k === 'line') {
-      return `${head(m, a)}<h3 class="note__what">${esc(m.what)}</h3>
+      return `${head(m, a)}<h3 class="note__what" id="what-${m.id}">${esc(m.what)}</h3>
         <div class="note__total"><span class="note__tl">这次</span>${amt(m)}</div>${memo(m)}
         ${m.nth ? `<footer class="note__foot">${badge(m)}</footer>` : ''}`;
     }
-    return `${head(m, a)}<h3 class="note__what">${esc(m.what)}</h3>
+    return `${head(m, a)}<h3 class="note__what" id="what-${m.id}">${esc(m.what)}</h3>
       <div class="note__total"><span class="note__tl">合计</span>${amt(m)}</div>${memo(m)}
       ${m.nth ? `<footer class="note__foot">${badge(m)}</footer>` : ''}`;
   }
@@ -91,7 +93,7 @@ PM.ui = (function () {
     const kind = m.kind || (m.amount ? 'receipt' : 'line');
     const stag = i < 7 ? `;--i:${i}` : '';
     return `<article class="card note note--${kind} pressable reveal" data-id="${m.id}" role="button" tabindex="0"
-        aria-label="${esc(m.what)}${m.amount ? '，' + S.money(m.amount) : ''}" style="--r:${rot(m.id).toFixed(2)}deg${stag}">
+        aria-labelledby="what-${m.id}" style="--r:${rot(m.id).toFixed(2)}deg${stag}">
       ${tape(m.archive, hash(m.id) % 3)}
       <span class="card__sh"></span>
       <div class="card__paper">${noteBody(m, a)}</div>
@@ -121,14 +123,14 @@ PM.ui = (function () {
     return `<div class="flash-wrap">
       <span class="flash-wrap__back is-a" aria-hidden="true"><img src="img/wangcai.jpg" alt=""></span>
       <span class="flash-wrap__back is-b" aria-hidden="true"><img src="img/shows.jpg" alt=""></span>
-      <figure class="card flash pressable reveal" data-archive="${a.id}" role="button" tabindex="0" style="--r:-1.3deg;--i:0" aria-label="${years} 年前的今天，${esc(a.first)}">
+      <figure class="card flash pressable reveal" data-archive="${a.id}" role="button" tabindex="0" style="--r:-1.3deg;--i:0">
         ${tape(a.id, 9, 'left:38%;--a:-3deg;')}
         <span class="card__sh"></span>
         <div class="card__paper polaroid">
-          <figure class="ph">${img(a.img, a.name)}<span class="flash__tag">那年今日</span><span class="datestamp">${S.ymd(a.since).replace(/\./g, '')}</span></figure>
+          <figure class="ph">${img(a.img, a.name)}<span class="flash__tag">那年今日</span><span class="datestamp" aria-hidden="true">${S.ymd(a.since).replace(/\./g, '')}</span></figure>
           <figcaption class="flash__cap">
             <span class="flash__years">${S.cnNum(years)}<small>年前</small></span>
-            <span class="flash__story"><span class="ring-target">今天<svg class="ring" viewBox="0 0 132 38" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M9 21C12 7 104 3 121 15c8 6-6 16-44 19C39 37 12 33 10 25c-2-6 8-11 20-13"/></svg></span>，${esc(a.first)}。<br><b>后来又去了 ${count(a.count - 1)} 次</b></span>
+            <span class="flash__story"><span class="ring-target">今天<svg class="ring" viewBox="0 0 132 38" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M9 21C12 7 104 3 121 15c8 6-6 16-44 19C39 37 12 33 10 25c-2-6 8-11 20-13"/></svg></span>，${esc(a.first)}。<br><b>后来又去了 ${count(Math.max(0, a.count - 1))} 次</b></span>
             <span class="flash__go">${icon('chev')}</span>
           </figcaption>
         </div>
@@ -185,7 +187,7 @@ PM.ui = (function () {
       </div>
       <div class="mcard__foot">
         <div class="mcard__meta">
-          <button class="mcard__arc pressable" data-archive="${a.id}" aria-label="翻开 ${esc(a.name)} 的档案">
+          <button class="mcard__arc pressable" data-archive="${a.id}">
             ${pstick(a, 34)}<span class="mcard__an">${esc(a.name)}</span><span class="mcard__ak">${esc(a.kind)} · ${st.days.toLocaleString('zh-CN')} 天</span>${icon('chev')}
           </button>
         </div>
@@ -212,7 +214,7 @@ PM.ui = (function () {
       </div>
       <div class="album${view === 'list' ? ' album--list' : ''}">${S.archives.map((a, i) => {
         const st = S.stats(a.id);
-        return `<button class="card astick pressable reveal" data-archive="${a.id}" style="--i:${i};--r:${(i % 2 ? 1 : -1) * (1.1 + (i % 3) * .5)}deg;--accent:${a.tape}" aria-label="${esc(a.name)}，陪伴 ${st.days} 天">
+        return `<button class="card astick pressable reveal" data-archive="${a.id}" style="--i:${i};--r:${(i % 2 ? 1 : -1) * (1.1 + (i % 3) * .5)}deg;--accent:${a.tape}">
           ${tape(a.id, i + 2)}
           <span class="card__sh"></span>
           <span class="astick__paper">
@@ -332,10 +334,12 @@ PM.ui = (function () {
   }
 
   function receipt(a) {
-    const rows = (a ? BREAKDOWN[a.id] : S.archives.slice().sort((x, y) => y.total - x.total).map((x) => [x.name, x.total]));
+    const rows = (a ? (BREAKDOWN[a.id] || [[a.name, a.total]]) : S.archives.slice().sort((x, y) => y.total - x.total).map((x) => [x.name, x.total]));
     const total = rows.reduce((s, r) => s + r[1], 0);
-    const foot = a ? `平均每条 ${S.money(Math.round(total / a.count))} · 一天 ${S.money(Math.round(total / S.stats(a.id).days))}`
-                   : `平均一天 ${S.money(Math.round(total / S.statsAll().days))}`;
+    const st = a ? S.stats(a.id) : S.statsAll();
+    const foot = a
+      ? (a.count > 0 && st.days > 0 ? `平均每条 ${S.money(Math.round(total / a.count))} · 一天 ${S.money(Math.round(total / st.days))}` : '还没有可平均的记忆')
+      : (st.days > 0 ? `平均一天 ${S.money(Math.round(total / st.days))}` : '平均一天 ¥0');
     return `<div class="rv-ticket">
       <p class="rv-ticket__h">${a ? esc(a.name) : 'Paymory · 账忘录'}<span>${a ? S.cnYear(a.since.getFullYear()) + ' — ' + S.cnYear(S.today.getFullYear()) : '2023 — ' + S.cnYear(S.today.getFullYear())}</span></p>
       ${rows.map((r, i) => `<p class="rv-ticket__r" style="--i:${i}"><span>${esc(r[0])}</span><span>${S.money(r[1])}</span></p>`).join('')}
@@ -357,24 +361,30 @@ PM.ui = (function () {
     const all = S.statsAll();
     const sorted = S.archives.slice().sort((x, y) => y.total - x.total);
     const top = sorted[0];
-    const share = Math.round((top.total / all.total) * 100);
+    const share = top && all.total > 0 ? Math.round((top.total / all.total) * 100) : 0;
     const month = S.allMonthTotal();
     const peak = month.indexOf(Math.max(...month));
+    const peakVal = Math.max(...month);
     const firsts = S.archives.slice().sort((x, y) => x.since - y.since);
     const byDays = S.archives.slice().sort((x, y) => S.stats(y.id).days - S.stats(x.id).days);
     // "几段陪伴加在一起是多少年"：把每一段的天数加起来再换算
     const years = Math.round(byDays.reduce((s, a) => s + S.stats(a.id).days, 0) / 365);
-    const maxDays = S.stats(byDays[0].id).days;
-    // 100 点阵：每个点 = 总花费的 1%，按档案从多到少分组
+    const maxDays = Math.max(1, ...byDays.map((a) => S.stats(a.id).days));
+    // 100 点阵：每个点 = 总花费的 1%，按档案从多到少分组；零花费时不画点
     const dots = [];
-    let left = 100;
-    sorted.forEach((a, i) => { const n = i === sorted.length - 1 ? left : Math.round((a.total / all.total) * 100); left -= n; for (let k = 0; k < n; k++) dots.push(a.id); });
+    if (all.total > 0) {
+      let left = 100;
+      sorted.forEach((a, i) => { const n = i === sorted.length - 1 ? left : Math.round((a.total / all.total) * 100); left -= n; for (let k = 0; k < n; k++) dots.push(a.id); });
+    }
+    const scatter = sorted.length >= 4
+      ? `<div class="scatter"><svg class="scatter__path" viewBox="0 0 300 240" aria-hidden="true"><path pathLength="1" d="M18 174C72 34 196 26 276 82M38 214C124 184 202 190 274 126"/></svg>${[3, 1, 2].map((k, i) => `<button class="mini-pol pressable" data-id="${sorted[k].id}" style="--r:${rot('sc' + k, 14)}deg;--i:${i}" aria-label="回望${esc(sorted[k].name)}"><img src="${sorted[k].img}" alt="" loading="lazy" decoding="async"></button>`).join('')}<button class="mini-pol is-top pressable" data-id="${sorted[0].id}" style="--r:-3deg;--i:3" aria-label="回望${esc(sorted[0].name)}"><img src="${sorted[0].img}" alt="" loading="lazy" decoding="async"></button></div>`
+      : `<div class="scatter scatter--few">${sorted.map((a, i) => `<button class="mini-pol pressable${i === 0 ? ' is-top' : ''}" data-id="${a.id}" style="--r:${rot('sc' + i, 14)}deg;--i:${i}" aria-label="回望${esc(a.name)}"><img src="${a.img}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
     return `
       <section class="rv-s rv-cover">
         <p class="rv-eyebrow">二〇二三 — 二〇二六</p>
         ${bigNumber(all.days, '天', { max: 128 })}
-        <p class="rv-line">从${firsts[0].name}开始</p>
-        <div class="scatter"><svg class="scatter__path" viewBox="0 0 300 240" aria-hidden="true"><path pathLength="1" d="M18 174C72 34 196 26 276 82M38 214C124 184 202 190 274 126"/></svg>${[3, 1, 2].map((k, i) => `<button class="mini-pol pressable" data-id="${sorted[k].id}" style="--r:${rot('sc' + k, 14)}deg;--i:${i}" aria-label="回望${esc(sorted[k].name)}"><img src="${sorted[k].img}" alt="" loading="lazy" decoding="async"></button>`).join('')}<button class="mini-pol is-top pressable" data-id="${sorted[0].id}" style="--r:-3deg;--i:3" aria-label="回望${esc(sorted[0].name)}"><img src="${sorted[0].img}" alt="" loading="lazy" decoding="async"></button></div>
+        <p class="rv-line">从${esc(firsts[0].name)}开始</p>
+        ${scatter}
       </section>
       <section class="rv-s">
         ${bigNumber(years, '年', { max: 148 })}
@@ -384,21 +394,21 @@ PM.ui = (function () {
       </section>
       <section class="rv-s">
         ${bigNumber(all.total, '', { prefix: '¥', max: 112, width: 300 })}
-        <p class="rv-line">平均一天 ${S.money(Math.round(all.total / all.days))}</p>
+        <p class="rv-line">平均一天 ${all.days > 0 ? S.money(Math.round(all.total / all.days)) : '¥0'}</p>
         ${receipt(null)}
       </section>
       <section class="rv-s">
-        <p class="rv-say">每 100 块，<b>${share}</b> 块给了${esc(top.name)}</p>
+        ${all.total > 0 ? `<p class="rv-say">每 100 块，<b>${share}</b> 块给了${esc(top.name)}</p>
         <div class="dots100" role="group" aria-label="钱去了哪儿">${dots.map((id, i) => `<i class="dot" data-id="${id}" style="--c:${S.getArchive(id).tape};--i:${i}" title="${esc(S.getArchive(id).name)}" aria-hidden="true"></i>`).join('')}</div>
-        <div class="dots-legend">${sorted.map((a) => `<button class="dl pressable" data-id="${a.id}"><img src="${a.img}" alt="" loading="lazy" decoding="async"><span>${esc(a.name)}</span><b>${S.money(a.total)}</b></button>`).join('')}</div>
+        <div class="dots-legend">${sorted.map((a) => `<button class="dl pressable" data-id="${a.id}"><img src="${a.img}" alt="" loading="lazy" decoding="async"><span>${esc(a.name)}</span><b>${S.money(a.total)}</b></button>`).join('')}</div>` : `<p class="rv-say">还没有花钱的记忆</p><p class="rv-line">没花钱的陪伴，也记在这本本子里。</p>`}
       </section>
       <section class="rv-s">
-        <p class="rv-say">${CN_MONTH[peak]}月，墨最重</p>
+        ${peakVal > 0 ? `<p class="rv-say">${CN_MONTH[peak]}月，墨最重</p>
         <p class="rv-line">${S.money(month[peak])}，五月天来的那个月</p>
         <div class="ink12">${[2024, 2025, 2026].map((y, r) => `<div class="ink12__row"><span class="ink12__y">${y}</span><div class="ink12__cells">${Array.from({ length: 12 }, (_, m) => {
           const v = r === 2 ? month[m] : Math.round(month[m] * (r === 0 ? .42 : .66));
           return `<i style="--h:${Math.max(.06, v / 1800).toFixed(3)};--i:${m}" class="${r === 2 && m === peak ? 'is-peak' : ''}"></i>`;
-        }).join('')}</div></div>`).join('')}</div>
+        }).join('')}</div></div>`).join('')}</div>` : `<p class="rv-say">这个月还没有花销</p><p class="rv-line">等下一张便签贴进来。</p>`}
       </section>
       <section class="rv-s">
         <p class="rv-say">第一次们</p>
@@ -416,15 +426,15 @@ PM.ui = (function () {
     const ms = S.ofArchive(a.id);
     const noted = ms.filter((m) => m.note);
     // "最特别的一条"：优先挑没花钱的那条，其次挑带批注但不最新的那条
-    const special = ms.find((m) => m.amount === 0) || noted[1] || noted[0] || ms[0];
-    const last = ms[0];
-    const month = S.months[a.id];
+    const special = ms.find((m) => m.amount === 0) || noted[1] || noted[0] || ms[0] || { when: a.since, what: a.first, amount: 0, note: '', photo: a.img, nth: 0 };
+    const last = ms[0] || { when: a.since, what: a.first, amount: 0, note: '', photo: a.img, nth: 0 };
+    const month = S.months[a.id] || Array(12).fill(0);
     const topVal = Math.max(...month);
     const peaks = month.map((v, i) => (v === topVal ? i : -1)).filter((i) => i >= 0);
-    const peakTxt = peaks.length > 1
+    const peakTxt = topVal <= 0 ? '这个月还没有花销' : peaks.length > 1
       ? peaks.slice(0, 2).map((m) => CN_MONTH[m] + '月').join('和') + '，各花了 ' + S.money(topVal)
       : CN_MONTH[peaks[0]] + '月，花了 ' + S.money(topVal);
-    const perDay = st.total / st.days;
+    const perDay = st.days > 0 ? st.total / st.days : 0;
     // 一天多少钱，换算成一根冰棍或一杯奶茶，数字才有着落
     const cmp = perDay >= 15 ? '差不多一杯奶茶的钱' : perDay >= 4 ? '差不多一根冰棍的钱' : '比一根冰棍还便宜';
     return `
@@ -461,7 +471,7 @@ PM.ui = (function () {
       <section class="rv-s">
         <p class="rv-say">${peakTxt}</p>
         <div class="ink12 ink12--one">
-          <div class="ink12__cells ink12__tall">${Array.from({ length: 12 }, (_, m) => `<i style="--h:${Math.max(.06, month[m] / topVal).toFixed(3)};--i:${m}" class="${month[m] === topVal ? 'is-peak' : ''}"></i>`).join('')}</div>
+          <div class="ink12__cells ink12__tall">${Array.from({ length: 12 }, (_, m) => `<i style="--h:${Math.max(.06, topVal > 0 ? month[m] / topVal : 0).toFixed(3)};--i:${m}" class="${topVal > 0 && month[m] === topVal ? 'is-peak' : ''}"></i>`).join('')}</div>
           <div class="ink12__x" aria-hidden="true">${CN_MONTH.map((c, i) => `<span>${i + 1}</span>`).join('')}</div>
         </div>
       </section>
@@ -475,6 +485,9 @@ PM.ui = (function () {
   }
 
   function pageReview(who) {
+    const empty = `<div class="page page--night">${film(who)}<section class="rv-s rv-cover"><p class="rv-eyebrow">墨夜 · 回望</p><p class="rv-quote">还没有可回望的日子</p><p class="rv-line">贴下第一张记忆，这里就会慢慢长出来。</p><button class="rv-post pressable" data-compose>贴一张</button></section></div>`;
+    if (who === 'all' && !S.archives.length) return empty;
+    if (who !== 'all' && !S.archives.some((a) => a.id === who)) return empty;
     return `<div class="page page--night">${film(who)}${who === 'all' ? overview() : archive(S.getArchive(who))}</div>`;
   }
 

@@ -20,6 +20,7 @@
 .pstick { display: inline-block; flex: none; width: calc(var(--ps, 24px) + 6px); height: calc(var(--ps, 24px) + 6px); padding: 3px; border-radius: 50%; background: #fff;
   box-shadow: 0 1px 3px rgba(80, 60, 30, .32), 0 0 0 .5px rgba(80, 60, 30, .08); transform: rotate(var(--sr, -3deg)); }
 .pstick img { width: var(--ps, 24px); height: var(--ps, 24px); border-radius: 50%; object-fit: cover; }
+.pstick--empty { background: #E9DFCC; box-shadow: inset 0 0 0 1px rgba(80,60,30,.12); }
 
 /* ================= 卡片的三层 =================
    外层 .card      只管位置和旋转
@@ -49,7 +50,7 @@
 .note__head { display: flex; align-items: center; gap: 8px; }
 .note__where { font-size: 14px; color: #6E6151; }
 .note__when { margin-left: auto; font-size: 12px; color: #86765F; font-variant-numeric: tabular-nums; }
-.note__what { font-size: 19px; font-weight: 400; line-height: 1.35; margin: 8px 0 2px; color: #3B3228; }
+.note__what { font-size: 19px; font-weight: 400; line-height: 1.35; margin: 8px 0 2px; color: #3B3228; overflow-wrap: anywhere; }
 .note__what--lg { font-size: 24px; }
 .note__what--xl { font-size: 26px; }
 .note__total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(59, 50, 40, .24); }
@@ -116,7 +117,8 @@
 .note--card .note__memo { font-size: 17px; margin-top: 12px; }
 .note--card .badge { font-size: 12px; }
 .note__row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 12px; }
-.note__rel { font-size: 13px; line-height: 1.6; color: #86765F; }
+.note__rel { min-width: 0; font-size: 13px; line-height: 1.6; color: #86765F; overflow-wrap: anywhere; }
+.note__amt { flex: none; }
 
 /* 红笔圈：一条手绘的椭圆线，入场时自己画出来 */
 .ring-target { position: relative; color: var(--red); white-space: nowrap; }
@@ -151,7 +153,7 @@
 .mcard__arc { display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
   padding: 4px 12px 4px 4px; border-radius: 26px; background: var(--card); color: #3B3228; box-shadow: 0 10px 22px rgba(0, 0, 0, .28); text-align: left; }
 .mcard__arc .pstick { grid-row: 1 / span 2; }
-.mcard__an { font-size: 15px; line-height: 1.35; }
+.mcard__an { min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .mcard__ak { font-size: 12px; color: #86765F; }
 .mcard__arc .ic { grid-row: 1 / span 2; width: 16px; height: 16px; color: #86765F; }
 .mcard__hint { margin-top: 12px; font-size: 12px; color: rgba(239, 228, 206, .78); }
@@ -178,7 +180,7 @@
 .sense.is-hit i { margin-left: auto; font-style: normal; font-size: 12px; color: #8A7A64; }
 .fld { display: block; margin-top: 12px; font-size: 13px; color: #8A7A64; }
 .fld > span { display: block; margin-bottom: 5px; }
-.fld input { width: 100%; height: 42px; padding: 0 12px; border: 0; border-bottom: 1.5px dashed #D5C6A6; border-radius: 8px 8px 0 0;
+.fld input { width: 100%; height: 44px; padding: 0 12px; border: 0; border-bottom: 1.5px dashed #D5C6A6; border-radius: 8px 8px 0 0;
   background: #FAF4E7; color: #3B3228; font-size: 16px; outline: none; transition: border-color var(--t1) ease-out, background-color var(--t1) ease-out; }
 .fld input:focus { border-bottom-color: var(--red); background: #FFF9EC; }
 .fld input::placeholder { color: #BCAE96; }

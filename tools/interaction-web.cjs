@@ -1,5 +1,6 @@
 /* Paymory · 从用户入口验证新增交互。运行：node tools/interaction-web.cjs */
-const { open } = require('./lib.cjs');
+const L = require('./lib.cjs');
+const { open } = L;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -60,7 +61,8 @@ const OUT = path.join(__dirname, 'out');
     await tab('review');
     assert.equal(await page.locator('#screen').getAttribute('data-mood'), 'night');
     assert.equal(await page.locator('#scrollProgress').isVisible(), true);
-    await page.locator('.dots100').scrollIntoViewIfNeeded(); await wait(500);
+    // 明确滚到章节顶：只 scrollIntoViewIfNeeded 可能让它停在视口底部，44% 阈值仍属于上一章
+    await page.locator('.dots100').evaluate((el) => el.closest('.rv-s').scrollIntoView({ block: 'start' })); await wait(500);
     assert.equal(await page.locator('#progressName').textContent(), '去向');
     await page.locator('.dot').first().click(); await wait();
     assert.equal(await page.locator('.cover h1').textContent(), '旺财');
@@ -112,5 +114,6 @@ const OUT = path.join(__dirname, 'out');
     process.exitCode = 1;
   } finally {
     await browser.close();
+    L.finish(errors);
   }
 })();

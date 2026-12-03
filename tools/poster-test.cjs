@@ -48,6 +48,6 @@ const out = path.resolve(__dirname, 'out/web');
     scroll: document.getElementById('app').scrollTop,
   }));
   console.log('after close:', JSON.stringify(ok));
-  console.log('errors:', JSON.stringify(s.errors));
+  L.finish(s.errors);
   await s.browser.close();
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

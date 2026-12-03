@@ -267,7 +267,7 @@
     const what = $('fWhat').value.trim() || '记了一笔';
     const note = $('fNote').value.trim();
     const on = $('fArc').querySelector('.chip.is-on');
-    const archive = on ? on.dataset.arc : S.archives[1].id;
+    const archive = on ? on.dataset.arc : (S.archives[0] ? S.archives[0].id : null);
     S.addMemory({ archive, what, amount, note, when: new Date(S.today), kind: amount ? 'receipt' : 'line' });
     PM.state.filter = 'all';
     delete cache.home;                          // 首页重画，新便签从最上面落下来
@@ -410,6 +410,7 @@
   app.addEventListener('click', (e) => {
     const q = (s) => e.target.closest(s);
     let n;
+    if ((n = q('[data-compose]'))) return M.openSheet();
     if ((n = q('[data-world-back]'))) return goTab('home');
     if ((n = q('[data-world-go]'))) return goTab(n.dataset.worldGo);
     if ((n = q('[data-world-pick]'))) return W.select(n);

@@ -161,6 +161,12 @@ html:not(.is-ready) .screen { opacity: 0; }
   .page { padding-top: max(64px, calc(env(safe-area-inset-top, 0px) + 20px)); }
   .page--night { padding-top: max(56px, calc(env(safe-area-inset-top, 0px) + 16px)); }
 }
+/* 手机独立窗口里没有“假状态栏”的必要：真系统栏已经在外面，页面收起那段展台留白 */
+@media (max-width: 560px) and (display-mode: standalone) {
+  .statusbar, .island { display: none; }
+  .page { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 20px)); }
+  .page--night { padding-top: max(24px, calc(env(safe-area-inset-top, 0px) + 16px)); }
+}
 
 /* ================= 记忆展台 · 第二版 ================= */
 .stage {

@@ -15,7 +15,8 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - 本会话没有 CreateWorkflow / CronCreate，不要假装有后台定时。跨会话靠本文件和 `AGENTS.md` 的触发点续跑。
 
 ## web/ 怎么读
-- `index.html` 依次加载 `css/tokens → base → parts → journal → night → sanctuary → motion`，`js/data → stickers → ui → motion → sanctuary → main`。classic script + 全局 `PM` 命名空间。
+- `index.html` 依次加载 `css/tokens → base → parts → journal → night → sanctuary → motion`，`js/data → stickers → ui → motion → sanctuary → pwa → main`。classic script + 全局 `PM` 命名空间。
+- PWA：`manifest.webmanifest` + `sw.js` + `img/icon*.png`；正式域名自动注册 SW，本地默认不注册，只有 `?pwa=test` 才启用，避免缓存干扰开发与最坏数据注入。SW 安装缓存外壳，导航 network-first、资产 stale-while-revalidate；首次接管后把页面已用资源补进 Cache API，新版本先等待、用户点“刷新看看”才激活。
 - 桌面是“深色桌面上摆一台手机”的展台，带展台导航、桌面照片和指针光照；≤560px 去掉展台，整屏就是本子。
 - 主标签：本子 / 档案夹 / 回望 / 扉页；标签栏正中“贴一张”。另有课后天台 / 交班以后 / 城市书房三处净土，从扉页或展台进入。
 - 字体：霞鹜文楷（97 个 unicode-range 切片，在 `fonts/lxgw/`），大数字用 Noto Serif SC 600 拉丁切片。不引外部字体。字体 CSS 用 `index.html` 里的 `<link>` 先于 `tokens.css` 加载，**不要改回 `@import`**（会多一个串行来回）。启动时纸和照片先显，字由 `is-font-wait` 藏到字体加载或 1.5s 超时。
@@ -61,6 +62,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | 真正的带坐标轴图表 | `echarts` | 回望页目前不用它：数据图形是 CSS/SVG 手画的。只有要上带坐标轴的图才引入；本地库在 `prototype/echarts.min.js`，勿走 CDN |
 | 任何界面/动效设计 | `animation-vocabulary` + `animation-performance` | ease-out、短时长、stagger、只动 transform/opacity；与参数表冲突时以参数表为准 |
 | 性能 / 字体加载 / 渲染时机 | `animation-performance` + chrome-devtools MCP + `tools/perf-web.cjs` | 先指原因（字节、连接排队、强制回流、光栅）再改；不靠撒 `will-change`；基线在 `tools/perf-baseline.json`，`--gpu` 看真实帧间隔 |
+| PWA / 离线 / 安装 / 更新 | `context7` 查 MDN + `tools/pwa-web.cjs` | manifest 192/512/maskable、相对 scope、SW 注册/缓存/离线重载/更新刷新；本地只认 `?pwa=test`，不碰其他审计的上下文 |
 | 新增或替换照片 | `tools/img-thumbs.cjs` + `--check` | 生成五档缩略图与新鲜度清单，模板按显示尺寸用 `PM.ui.img(..., [1x, 2x])`；原图不动 |
 | 改启动 / 字体显形 | `tools/fonts-reveal.cjs` | CDP 真实帧的像素合同；慢字体、超时、即时三组 |
 | 网页版正式编码阶段 | `frontend-design` | 先过“AI 味特征清单”；红笔色用朱砂 #B5432F，勿回退陶土橘 |
@@ -78,9 +80,11 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 | 命令 | 做什么 |
 |---|---|
-| `node tools/audit-all.cjs` | **总入口**：全部 22 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/audit-all.cjs` | **总入口**：全部 23 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
 | `node tools/perf-web.cjs` | H2 + 文本压缩 + 4x CPU + Slow 4G，三次冷加载取中位数；量 LCP/CLS/长任务/字节/字体切片/交互；和 `tools/perf-baseline.json` 比。`--gpu --tag=gpu` 看 GPU 帧间隔，`--update` 只在有意的性能改动后刷新基线 |
 | `node tools/fonts-reveal.cjs` | CDP 真实帧验“纸先出、字等字体”：慢字体 / 1.5s 超时 / 即时三组，标题区域按像素查墨 |
+| `node tools/pwa-web.cjs` | 自带静态服务验 manifest / 图标 / SW 注册 / 完整离线缓存 / 断网重载 / 更新提示与激活刷新；不依赖开发服务器 |
+| `node tools/pwa-icons.cjs` | 从 `web/img/icon.svg` 生成 152/167/180/192/512 与 maskable 图标 |
 | `node tools/img-thumbs.cjs` | 生成 `web/img/thumb/` 五档缩略图与 `manifest.json`；`--check` 查完整性、源图哈希与字节新鲜度，进静态闸门 |
 | `node tools/break-ui.cjs` | 四组最坏数据 × 三档宽度，含滚屏、单档案回望与实际保存；Broken 或页面错误即失败（总入口给它 600s） |
 | `node tools/webkit-web.cjs` | Playwright WebKit 冒烟：四主标签、三处净土、记忆卡、sheet、减少动态、转场最终状态 |
@@ -94,7 +98,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | `node tools/icon-audit.cjs` | 12 个界面图标逐一匹配 Lucide 1.85.0，许可证与包装属性完整 |
 | `node tools/a11y-web.cjs` | 11 个页面状态的 axe 规则 + 模态框焦点/背景隔离；critical/serious 即失败 |
 | `node tools/css-vars-audit.cjs` | 所有无 fallback 的 `var(--name)` 引用必须有定义；可选变量允许 fallback |
-| `node tools/contrast-audit.cjs` | 纸、卡纸、牛皮纸、墨夜的令牌对比度必须 ≥ 4.5:1 |
+| `node tools/contrast-audit.cjs` | 纸、卡纸、牛皮纸、墨夜与朱砂按钮的令牌对比度必须 ≥ 4.5:1（23 组） |
 
 - 子脚本统一用 `L.finish(errors)`，控制台错误必须变成非零退出码。
 - **动效验收只用 Chromium 步进器**。连拍截图和 CDP screencast 在 View Transition 期间都不可靠。WebKit 的边界见硬规矩第 8 条。
@@ -105,6 +109,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - 金额、日期、时间一律 `tabular-nums`；月和日都补零（`03.03`）。
 - 间距走 4px 网格；小控件内部允许 2px 微调，恰好居中的奇数值保留。
 - 图片尺寸跟着显示走：24–44px 的圆头像用 96/192，104–180px 的小拍立得用 192/320 或 240/480，125–240px 的小背照用 240/480；便签大拍立得和档案封面用原图。`srcset` 两档都必须是实际生成的资源，传错档位由 `PM.ui.img` 回退原图，不能产生 404；`--check` 还会抓源图已变但缩略图过期。
+- PWA 资源变更要同时看 `sw.js`：新核心文件进 `SHELL`，首次加载才用到的字体/图片由 `CACHE_URLS` 补缓存；改 SW 必须升 `CACHE` 版本号。本地测试只用 `?pwa=test`，不要让默认开发地址注册 SW。
 - 界面禁止 emoji 当图标（贴纸是 SVG 插画，不是 emoji）。`PM.ui.icon` 统一使用 Lucide 1.85.0（许可证在 `web/js/LUCIDE-LICENSE.txt`），尺寸与 1.7 笔画沿用项目约定；不要混回自绘 SVG。状态栏系统图标、贴纸与手绘圈线不属于图标集。
 - 源码一律用 Write / Edit 写，Bash 写源码会被 Mimosa 钩子拦。
 - 账单 CSV 解析参考开源：KeepAccounts_v2.0、alipay2moneywiz。

@@ -205,6 +205,13 @@
   background: #2E261E; color: #F3EAD8; font-size: 14px; line-height: 1.5; text-align: center; opacity: 0; pointer-events: none;
   transform: translate(-50%, 10px); transition: opacity var(--t2) ease-out, transform var(--t3) var(--ease-spring); }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+/* PWA 新版本提示：不挡页面，刷新由用户点；z-index 高于标签栏、低于所有模态框 */
+.pwa-update { position: absolute; z-index: 7; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 8px 12px 8px 16px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(80, 60, 30, .18);
+  font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.pwa-update[hidden] { display: none; }
+.pwa-update__btn { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--red); color: var(--on-red); font: inherit; }
 .pveil { position: absolute; inset: 0; z-index: 14; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 28px;
   background: rgba(12, 9, 7, .76); opacity: 0; transition: opacity var(--t2) ease-out; }
 .pveil.is-on { opacity: 1; }

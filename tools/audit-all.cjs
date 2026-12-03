@@ -41,6 +41,7 @@ const CHECKS = [
   { id: 'sanctuary-motion', file: 'sanctuary-motion.cjs', group: 'full' },
   { id: 'fonts-reveal', file: 'fonts-reveal.cjs', group: 'full', timeout: 180000 },
   { id: 'perf', file: 'perf-web.cjs', group: 'full', timeout: 240000 },
+  { id: 'pwa', file: 'pwa-web.cjs', group: 'full', timeout: 180000 },
 ];
 
 function run(cmd, argv, timeout = 240000) {

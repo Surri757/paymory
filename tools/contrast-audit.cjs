@@ -36,6 +36,7 @@ for (const fg of ['--ink', '--ink-2', '--ink-3', '--red', '--red-ink']) {
   pairs.push([fg, '--paper', '牛皮纸', kraft], [fg, '--card', '牛皮纸/卡纸', kraft]);
 }
 for (const fg of ['--cream', '--cream-2', '--cream-3', '--gold']) pairs.push([fg, '--night', '墨夜', day]);
+pairs.push(['--on-red', '--red', '朱砂按钮', day]);
 let failed = 0;
 for (const [fg, bg, label, vars] of pairs) {
   if (!vars[fg]) { console.log('FAIL 缺少令牌 ' + fg + '（' + label + '）'); failed++; continue; }

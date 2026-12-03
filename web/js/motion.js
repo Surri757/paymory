@@ -110,6 +110,9 @@ PM.motion = (function () {
       for (const en of list) if (en.isIntersecting) {
         en.target.classList.add('in');
         if (en.target.classList.contains('rv-s')) startReviewCounts(en.target);
+        // 那天有内容进到视口，书脊就上墨（复用这个观察器，不另起 IO）
+        const day = en.target.closest('.day');
+        if (day) { const tick = day.querySelector('.atmo-tick'); if (tick) tick.classList.add('is-inked'); }
         io.unobserve(en.target);
       }
     }, { root, rootMargin: '0px 0px -6% 0px', threshold: 0.01 });
@@ -129,8 +132,13 @@ PM.motion = (function () {
         // 墨点与墨迹柱的 filter 是交互状态（高亮/选中），不能被动画终态钉死；拍立得的显影 filter 仍要钉
         if (!el.classList.contains('dot') && !el.matches('.ink12 i')) el.style.filter = cs.filter;
       }
-      el.classList.add('anim-done');
-      el.classList.remove('reveal');
+      // noteIn 先结束（500ms）而显影/光扫要 1.13s：只有"那年今日"那张大拍立得等它们收尾再撤 .reveal，
+      // 否则光扫会被半路取消；其余便签 noteIn 结束即钉终态防重播
+      const holder = el.closest('.reveal') || el;
+      const hasFlashPhoto = el.classList.contains('flash') ? !!el.querySelector('.ph') : !!el.querySelector('.flash .ph');
+      if (e.animationName === 'noteIn' && hasFlashPhoto) return;
+      holder.classList.add('anim-done');
+      holder.classList.remove('reveal');
     });
   };
 
@@ -197,15 +205,20 @@ PM.motion = (function () {
       for (let i = 0; i < n; i++) cells[i].textContent = s[i].trim();
       commas.forEach((c) => { c.style.visibility = v >= 1000 ? 'visible' : 'hidden'; });
     };
-    if (!dur) { paint(target); return; }
+    if (!dur) { paint(target); settle(); return; }
     const t0 = performance.now();
     paint(0);
     const step = (t) => {
       const p = Math.min(1, (t - t0) / dur);
       paint(Math.round(target * (p === 1 ? 1 : 1 - Math.pow(2, -10 * p))));
       if (p < 1) requestAnimationFrame(step);
-      else el.classList.add('is-set');
+      else settle();
     };
+    function settle() {
+      el.classList.add('is-set');
+      const row = el.closest('.rv-ticket__t');
+      if (row && PM.atmosphere) PM.atmosphere.stamp(row.closest('.rv-ticket'));   // 合计落定，盖章认账（reduced 也盖）
+    }
     requestAnimationFrame(step);
   };
 

@@ -23,7 +23,7 @@ async function startServer() {
     const rel = decodeURIComponent((req.url || '/').split('?')[0]);
     if (rel === '/web/sw.js') {
       let body = fs.readFileSync(path.join(ROOT, 'web', 'sw.js'), 'utf8');
-      if (swVersion === 'v2-test') body = body.replace("const CACHE = 'paymory-v1';", "const CACHE = 'paymory-v2-test';");
+      if (swVersion === 'v2-test') body = body.replace(/const CACHE = 'paymory-v[\w-]+';/, "const CACHE = 'paymory-v2-test';");
       res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(body);
     }

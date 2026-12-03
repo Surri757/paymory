@@ -283,6 +283,7 @@ PM.sanctuary = (function () {
     box.querySelector('[data-rest-toggle]').textContent = '暂停一下'; box.querySelector('[data-rest-stop]').hidden = false; box.querySelector('[data-rest-after]').hidden = true;
     let state = WORLDS[world].restRunning;
     if (world === 'youth' && !startWind()) state = '这台设备不能播放风声，安静坐一会儿也好';
+    if (world === 'youth' && PM.atmosphere) PM.atmosphere.gust();   // 声画同一个呼吸：风一起，萤火惊散
     box.querySelector('[data-rest-state]').textContent = state; rest.timer = setInterval(tickRest, 250); tickRest(); M.hap(10);
   }
 
@@ -298,6 +299,7 @@ PM.sanctuary = (function () {
     rest.running = true; rest.endAt = Date.now() + rest.left * 1000;
     const box = rest.root.querySelector('[data-rest]'); box.classList.add('is-running'); rest.root.classList.add('is-resting'); box.querySelector('[data-rest-toggle]').textContent = '暂停一下';
     if (rest.world === 'youth') startWind(); box.querySelector('[data-rest-state]').textContent = WORLDS[rest.world].restRunning;
+    if (rest.world === 'youth' && PM.atmosphere) PM.atmosphere.gust();
     rest.timer = setInterval(tickRest, 250); tickRest();
   }
 
@@ -349,12 +351,19 @@ PM.sanctuary = (function () {
     if (!text) { input.setAttribute('aria-invalid', 'true'); box.querySelector('[data-write-error]').hidden = false; input.focus(); return null; }
     const memory = S.addMemory({ archive: box.dataset.archive, what: text, amount: 0, note: WORLDS[world].name + ' · 今天留下的一句', when: new Date(S.today), kind: 'line' });
     input.value = ''; input.removeAttribute('aria-invalid'); box.querySelector('[data-write-error]').hidden = true;
-    const saved = box.querySelector('[data-world-saved]'); saved.hidden = false; saved.querySelector('[data-world-open-new]').dataset.worldOpenNew = memory.id; return memory;
+    const saved = box.querySelector('[data-world-saved]'); saved.hidden = false; saved.querySelector('[data-world-open-new]').dataset.worldOpenNew = memory.id;
+    if (PM.atmosphere && !M.reduced()) {
+      const sr = document.getElementById('screen').getBoundingClientRect();
+      const r = box.getBoundingClientRect();
+      PM.atmosphere.ink(r.left - sr.left + r.width / 2, r.top - sr.top + 40, S.getArchive(box.dataset.archive).tape);
+    }
+    return memory;
   }
 
   function toggleLight(button) {
     const root = button.closest('[data-world-page]'); const on = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', String(on)); root.classList.toggle('is-lamp-off', !on); button.lastChild.textContent = on ? '台灯亮着' : '台灯熄了';
+    if (PM.atmosphere) PM.atmosphere.setLamp(on);
     if (!M.reduced()) root.querySelector('.world-hero__warmth').animate([{ opacity: on ? 0 : 1 }, { opacity: on ? 1 : 0 }], { duration: 350, easing: 'cubic-bezier(.22,1,.36,1)' }); M.hap(8);
   }
 

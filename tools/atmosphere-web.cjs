@@ -40,8 +40,13 @@ const INK = (sel) => {
     const { browser, page, errors: pe } = await open(URL, { width: 1280, height: 900, mobile: false, scale: 1 });
     try {
       await page.waitForFunction(() => document.documentElement.classList.contains('is-ready'));
+      await page.waitForFunction(() => !!(window.PM && window.PM.atmosphere), null, { timeout: 5000 });
       const settle = await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'atmoSettle' || a.animationName === 'atmoBloom'));
       assert.ok(settle, '启动落定/光晕关键帧要在播');
+      // 显影光扫只给"那年今日"那张大拍立得：等它进入视口（.in）后关键帧才在播
+      await page.waitForFunction(() => { const f = document.querySelector('.flash'); return f && f.classList.contains('in'); }, null, { timeout: 4000 }).catch(() => {});
+      const sweep = await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'atmoSweep' || a.animationName === 'atmoDevelop'));
+      assert.ok(sweep, '那年今日拍立得的显影/光扫关键帧要在播');
       await wait(700);
       let s = await page.evaluate(STATS);
       assert.ok(!s.missing, 'PM.atmosphere 要存在');
@@ -78,6 +83,22 @@ const INK = (sel) => {
       const rip = await page.evaluate(() => !!document.querySelector('.atmo-ripple.is-on'));
       assert.equal(rip, true, '按压要有墨晕');
       await page.screenshot({ path: path.join(OUT, 'desk.png') });
+      // 保存仪式：墨落出现并自己清理；小票合计落定盖章
+      await page.locator('.compose').click();
+      await wait(600);
+      await page.locator('#fAmt').fill('10');
+      await page.locator('#fWhat').fill('仪式验证');
+      await page.locator('[data-save]').click();
+      await wait(650);
+      assert.ok(await page.evaluate(() => !!document.querySelector('.atmo-ink.is-on')), '保存要有墨落入纸');
+      await wait(1000);
+      assert.ok(await page.evaluate(() => !document.querySelector('.atmo-ink.is-on')), '墨落要自己清理');
+      // 装订墨痕：滚过的日子左缘上墨
+      await page.evaluate(() => { const a = document.getElementById('app'); a.scrollTop = a.scrollHeight; });
+      await wait(700);
+      assert.ok(await page.evaluate(() => document.querySelectorAll('.atmo-tick.is-inked').length > 0), '滚过的日子要有装订墨痕');
+      await page.evaluate(() => { document.getElementById('app').scrollTop = 0; });
+      await wait(400);
       ok('桌面：尘光在走、倾斜/光标/磁吸都回应指针');
 
       // 换到墨夜：星空画布在页面里、随滚动钉住、指针透镜改像素
@@ -116,6 +137,27 @@ const INK = (sel) => {
       await wait(400);
       const lens = await page.evaluate(() => window.PM.atmosphere.stats().lens);
       assert.ok(lens > .5, '带滚动重建后透镜仍要跟着指针（gon ' + lens.toFixed(2) + '）');
+      // 星图连珠：12 个月星、线在画、点月份 flare、流星雨揭幕一次
+      const con = await page.evaluate(() => window.PM.atmosphere.stats().constellation);
+      assert.equal(con.stars, 12, '总览星图要 12 个月星：' + JSON.stringify(con));
+      assert.ok(con.drawn > 0.5, '星图金线要画出来（' + con.drawn + '）');
+      assert.ok(con.showerDone, '进页流星雨要揭幕过一次');
+      await page.locator('.rv-ink').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await wait(600);
+      await page.locator('button[data-month="10"]').click();
+      await wait(300);
+      const flare = await page.evaluate(() => window.PM.atmosphere.stats().constellation.flare);
+      assert.equal(flare, 10, '点十一月要 flare 对应星（' + flare + '）');
+      // 小票合计落定盖章
+      await page.locator('.rv-ticket').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.waitForFunction(() => !!document.querySelector('.rv-ticket .atmo-stamp'), null, { timeout: 6000 });
+      await wait(500);
+      assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('.rv-ticket .atmo-stamp')).opacity > 0.5), '章要盖出来并留下');
+      // 接触阴影随倾斜动
+      const sh1 = await page.evaluate(() => window.PM.atmosphere.stats().shadow);
+      await page.mouse.move(300, 250); await wait(300);
+      const sh2 = await page.evaluate(() => window.PM.atmosphere.stats().shadow);
+      assert.ok(Math.abs(sh1.dx - sh2.dx) > 0.5 || Math.abs(sh1.dy - sh2.dy) > 0.5, '接触阴影要随整机倾斜偏移');
       await page.screenshot({ path: path.join(OUT, 'night.png') });
       ok('墨夜：星空在、随滚动钉住、指针透镜有回应');
 
@@ -132,6 +174,21 @@ const INK = (sel) => {
         assert.equal(worlds[0].kind, w, '画布要跟着当前净土');
         const wi = await page.evaluate(INK, 'canvas.atmo[data-atmo="' + w + '"]');
         assert.ok(wi > 0.0002, w + ' 场景要有生命（' + wi.toFixed(4) + '）');
+        if (w === 'youth') {
+          await page.locator('[data-rest-toggle]').click();
+          await wait(400);
+          const gust = await page.evaluate(() => window.PM.atmosphere.stats().gust);
+          assert.ok(gust > 0, '点开风声萤火要接一阵风（gust ' + gust + '）');
+          await page.locator('[data-rest-toggle]').click();
+          await wait(300);
+        }
+        if (w === 'office') {
+          await page.locator('[data-world-light]').click();
+          await wait(300);
+          assert.equal(await page.evaluate(() => window.PM.atmosphere.stats().lamp), false, '台灯熄了光向要切换');
+          await page.locator('[data-world-light]').click();
+          await wait(300);
+        }
         await page.screenshot({ path: path.join(OUT, 'world-' + w + '.png') });
       }
       // 滚到页底：场景窗屏外，停笔
@@ -189,6 +246,7 @@ const INK = (sel) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(URL, { waitUntil: 'load' });
       await page.waitForFunction(() => document.documentElement.classList.contains('is-ready'));
+      await page.waitForFunction(() => !!(window.PM && window.PM.atmosphere), null, { timeout: 5000 });
       await wait(600);
       const f0 = await page.evaluate(() => window.PM.atmosphere.stats().frames);
       await wait(450);
@@ -219,6 +277,7 @@ const INK = (sel) => {
     const { browser, page, errors: pe } = await open(URL, { width: 390, height: 844, mobile: true, scale: 2 });
     try {
       await page.waitForFunction(() => document.documentElement.classList.contains('is-ready'));
+      await page.waitForFunction(() => !!(window.PM && window.PM.atmosphere), null, { timeout: 5000 });
       await wait(600);
       let s = await page.evaluate(STATS);
       assert.ok(!s.scenes.includes('desk'), '手机不该有展台场景');

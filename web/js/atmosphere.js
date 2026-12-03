@@ -28,6 +28,7 @@ PM.atmosphere = (function () {
     return c;
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
+  const showerSeen = new Set();
   // 整数坐标 blit：亚像素会逼软件光栅做抗锯齿，慢氛围不值得
   const put = (x, img, cx, cy, w, h) => x.drawImage(img, Math.round(cx), Math.round(cy), Math.round(w), Math.round(h));
 
@@ -40,12 +41,14 @@ PM.atmosphere = (function () {
   let stage = null, stageRect = null, appRect = null, screenRect = null;
   const damp = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
 
+  const sShadow = { dx: 0, dy: 0 };
   function releaseDom() {
     // 停笔/降级前把 JS 写过的 transform 交还 CSS，否则内联值被永久留下
     const phone = doc.getElementById('phone');
     if (phone) { phone.style.transform = ''; phone.style.transition = ''; }
     navEls.forEach((b) => { b.style.transform = ''; b.style.transition = ''; });
     if (glass) glass.style.opacity = '0';
+    if (shadow) { shadow.style.opacity = '0'; shadow.style.transform = ''; }
     if (cursor) cursor.style.visibility = 'hidden';
     phoneDriven = false;
   }
@@ -116,13 +119,15 @@ PM.atmosphere = (function () {
     let lx = .5, ly = .5;
     s.count = motes.length;
     s.lx = lx; s.ly = ly;
+    s.trail = [];
     // 光锥按展台尺寸预渲染：逐帧把 256 精灵放大到千像素是软件光栅的主要填充成本
     const coneSize = () => Math.max(256, Math.min(1400, Math.round(s.w * .8)));
     s.cone = glow('cone' + coneSize(), CREAM, coneSize());
     s.resize = () => { s.cone = glow('cone' + coneSize(), CREAM, coneSize()); };
     s.update = (dt, t) => {
-      const px = pointer.inside ? (pointer.x - (stageRect ? stageRect.left : 0)) / (stageRect ? stageRect.width : 1) : .5;
-      const py = pointer.inside ? (pointer.y - (stageRect ? stageRect.top : 0)) / (stageRect ? stageRect.height : 1) : .5;
+      const sr = stageRect || (stageRect = host.getBoundingClientRect());   // 指针进来才读几何
+      const px = pointer.inside ? (pointer.x - sr.left) / sr.width : .5;
+      const py = pointer.inside ? (pointer.y - sr.top) / sr.height : .5;
       lx = damp(lx, px, 6, dt); ly = damp(ly, py, 6, dt);
       for (const m of motes) {
         m.y -= m.v * m.z * dt;
@@ -132,6 +137,13 @@ PM.atmosphere = (function () {
         m.dy = (ly - .5) * 18 * (1 - m.z);
       }
       s.lx = lx; s.ly = ly;
+      // 笔意拖尾：最近 8 点环缓冲，停笔即消
+      if (pointer.inside && pointer.moved) {
+        s.trail.push({ x: px * s.w, y: py * s.h, t });
+        if (s.trail.length > 8) s.trail.shift();
+        pointer.moved = false;
+      }
+      while (s.trail.length && t - s.trail[0].t > .22) s.trail.shift();
     };
     s.draw = () => {
       const x = s.ctx;
@@ -148,13 +160,25 @@ PM.atmosphere = (function () {
         const r = m.r * (2 - m.z) * 4;
         put(x, sp, m.x * s.w + (m.dx || 0) - r / 2, m.y * s.h + (m.dy || 0) - r / 2, r, r);
       }
+      // 笔意拖尾：7 段 plain stroke，alpha 渐隐
+      if (s.trail.length > 1) {
+        x.lineWidth = 1.4;
+        x.lineCap = 'round';
+        for (let i = 1; i < s.trail.length; i++) {
+          x.globalAlpha = .1 * (i / s.trail.length);
+          x.strokeStyle = `rgba(${GOLD},.9)`;
+          x.beginPath();
+          x.moveTo(s.trail[i - 1].x, s.trail[i - 1].y);
+          x.lineTo(s.trail[i].x, s.trail[i].y);
+          x.stroke();
+        }
+      }
       x.globalAlpha = 1;
     };
-    s.resize = () => {};
     return s;
   }
 
-  /* ---------- 墨夜：活星空 ---------- */
+  /* ---------- 墨夜：活星空 + 数据星图 ---------- */
   function nightScene(host) {
     const app = doc.getElementById('app');
     const s = makeScene('night', host, 'night', app.clientWidth, app.clientHeight);
@@ -169,6 +193,19 @@ PM.atmosphere = (function () {
     let gx = -1e4, gy = -1e4, gon = 0;
     s.count = stars.length;
     s.t = 0; s.px = gx; s.py = gy; s.gon = 0; s.meteor = null;
+    // 星图连珠：总览的十二个月是十二颗星，半径 ∝ sqrt(当月/峰值)，金线逐段连；数据可追溯。
+    // 单档案封面是满屏照片，星图只留给总览，避免金线压在照片上抢焦点
+    const who = PM.state && PM.state.who;
+    const months = (who && who !== 'all') ? null : PM.store.allMonthTotal();
+    const peak = months ? Math.max(1, ...months) : 1;
+    const con = months ? months.map((v, i) => ({ v, i, x: (i + .5) / 12, y: .32 - .06 * Math.sin(Math.PI * i / 11), r: 2 + 5 * Math.sqrt(v / peak) })) : [];
+    s.con = con;
+    s.conT0 = .6;
+    s.flare = -1; s.flareT = 0;
+    s.shower = [0, .35, .7].map((d) => ({ d, x: rnd(.15, .7), y: rnd(.05, .3), vx: rnd(240, 330), vy: rnd(130, 190) }));
+    s.showerDone = showerSeen.has(who || 'all');   // 一次访问只揭幕一次，setWho/save 重建不重放
+    showerSeen.add(who || 'all');
+    s.flareMonth = (m) => { s.flare = m; s.flareT = s.t; };
     s.update = (dt, t) => {
       // 透镜原点用 app 的视口 rect：画布被钉住后与它恒等，且不受"带滚动位置创建场景"的时机影响
       const r = appRect || (appRect = doc.getElementById('app').getBoundingClientRect());
@@ -234,6 +271,47 @@ PM.atmosphere = (function () {
         x.globalAlpha = .4 * fade;
         put(x, gp, m.x - 5, m.y - 5, 10, 10);
       }
+      // 进页一次流星雨揭幕（1.4s），之后回到稀流星
+      if (!s.showerDone) {
+        let alive = false;
+        for (const m of s.shower) {
+          const lt = s.t - m.d;
+          if (lt < 0) { alive = true; continue; }
+          if (lt > 1.1) continue;
+          alive = true;
+          const fade = Math.sin(Math.min(1, lt / 1.1) * Math.PI);
+          const mx = m.x * s.w + m.vx * lt, my = m.y * s.h + m.vy * lt;
+          x.globalAlpha = .35 * fade;
+          x.strokeStyle = `rgba(${GOLD},.8)`;
+          x.lineWidth = 1.1;
+          x.beginPath();
+          x.moveTo(mx, my);
+          x.lineTo(mx - m.vx * .14, my - m.vy * .14);
+          x.stroke();
+        }
+        if (!alive) s.showerDone = true;
+      }
+      // 星图：金线逐段连珠 + 月星；点月份时对应星 flare
+      if (s.con && s.con.some((c) => c.v > 0)) {
+        x.strokeStyle = `rgba(${GOLD},.35)`;
+        x.lineWidth = 1;
+        for (let i = 0; i < s.con.length - 1; i++) {
+          const p = Math.max(0, Math.min(1, (s.t - s.conT0 - i * .06) / .5));
+          if (p <= 0) continue;
+          const a = s.con[i], b = s.con[i + 1];
+          x.beginPath();
+          x.moveTo(a.x * s.w, a.y * s.h);
+          x.lineTo(a.x * s.w + (b.x - a.x) * s.w * p, a.y * s.h + (b.y - a.y) * s.h * p);
+          x.stroke();
+        }
+        for (const c of s.con) {
+          if (c.v <= 0) continue;
+          const fl = s.flare === c.i ? Math.max(0, 1 - (s.t - s.flareT) / 1.2) : 0;
+          const r = (c.r + fl * 5) * 3;
+          x.globalAlpha = .5 + .5 * fl;
+          put(x, gp, c.x * s.w - r / 2, c.y * s.h - r / 2, r, r);
+        }
+      }
       x.globalAlpha = 1;
     };
     return s;
@@ -254,6 +332,9 @@ PM.atmosphere = (function () {
     let gx = .5, gy = .4, gon = 0;
     s.count = P.length;
     s.t = 0; s.gx = gx; s.gy = gy; s.gon = 0;
+    s.gustT = -1; s.lamp = !host.closest('[data-world-page]').classList.contains('is-lamp-off');
+    s.gust = () => { s.gustT = s.t; };
+    s.setLamp = (on) => { s.lamp = on; if (reduced()) s.draw(); };
     s.update = (dt, t) => {
       const r = s.rect;
       const px = r ? (pointer.x - r.left) / r.width : .5, py = r ? (pointer.y - r.top) / r.height : .4;
@@ -264,8 +345,9 @@ PM.atmosphere = (function () {
         if (m.steam) { m.y -= m.v * dt; if (m.y < .18) { m.y = 1.02; m.x = rnd(.3, .7); } continue; }
         if (m.bok) continue;
         if (world === 'youth') {
-          m.vx += Math.sin(t * .5 + m.p) * .0004;
-          m.vy += Math.cos(t * .4 + m.p) * .0003;
+          const g = Math.max(0, 1 - (s.t - s.gustT) / 1.2);   // 风声一起，阵风把萤火吹散
+          m.vx += Math.sin(t * .5 + m.p) * .0004 + .006 * g * dt * 30;
+          m.vy += Math.cos(t * .4 + m.p) * .0003 - .002 * g * dt * 30;
           if (gon > .05) {
             const dx = m.x - gx, dy = m.y - gy;
             const d = Math.hypot(dx, dy);
@@ -278,6 +360,7 @@ PM.atmosphere = (function () {
         } else {
           m.y -= m.v * m.z * dt;
           m.x += Math.sin(t * .1 + m.p) * .0001;
+          if (!s.lamp) { m.x += .0005 * dt * 30; if (m.x > .95) m.x = .15; }   // 灯熄了，尘只剩窗光里那一侧
           if (m.y < -.02) { m.y = 1.02; m.x = rnd(.15, .85); }
         }
       }
@@ -311,13 +394,13 @@ PM.atmosphere = (function () {
         }
       } else {
         // 灯束：一道斜的暖光 + 束里的尘
-        x.globalAlpha = .07 + .06 * s.gon;
+        x.globalAlpha = (.07 + .06 * s.gon) * (s.lamp ? 1 : 0);
         const beam = glow('beam', WARM, 256);
         const bw = s.w * .9;
         put(x, beam, s.w * (.62 + (s.gx - .5) * .1) - bw / 2, s.h * .1 - bw / 2, bw, bw);
         const dm = glow('mote', CREAM, 32);
         for (const m of P) {
-          x.globalAlpha = (.45 + .5 * (Math.sin(s.t * .8 + m.p) + 1) / 2) * m.z;
+          x.globalAlpha = (.45 + .5 * (Math.sin(s.t * .8 + m.p) + 1) / 2) * m.z * (s.lamp ? 1 : .45);
           const r = m.r * 5;
           put(x, dm, m.x * s.w - r / 2, m.y * s.h - r / 2, r, r);
         }
@@ -345,7 +428,7 @@ PM.atmosphere = (function () {
       if (reduced()) s.draw();
       reconcile();
     }
-    reconcileDesk();
+    if (app) reconcileDesk();
   }
   function reconcileDesk() {
     const on = !!stage && innerWidth > 560 && fine.matches;
@@ -356,16 +439,23 @@ PM.atmosphere = (function () {
 
   /* ---------- 桌面 DOM 手感：阻尼倾斜 / 呼吸 / 磁吸 / 光标伴侣 / 玻璃扫光 ---------- */
   const tilt = { rx: 0, ry: 0, lx: 0, ly: 0, bx: 0, by: 0 };
-  let cursor = null, glass = null, navRects = null, navEls = [], phoneDriven = false;
+  let cursor = null, glass = null, shadow = null, navRects = null, navEls = [], phoneDriven = false;
   function bindStage(el) {
     stage = el;
-    stageRect = el.getBoundingClientRect();
+    stageRect = null;   // 启动阶段不读几何：desk 场景第一次指针进来才量
     const screen = doc.getElementById('screen');
     if (screen && !glass) {
       glass = doc.createElement('span');
       glass.className = 'atmo-glass';
       glass.setAttribute('aria-hidden', 'true');
       screen.appendChild(glass);
+    }
+    if (!shadow) {
+      shadow = doc.createElement('span');
+      shadow.className = 'atmo-shadow';
+      shadow.setAttribute('aria-hidden', 'true');
+      const ph = doc.getElementById('phone');
+      if (ph) ph.appendChild(shadow);   // 挂在手机里：位置由 CSS 给，JS 只写相对偏移，启动不读几何
     }
     if (!cursor) {
       cursor = doc.createElement('span');
@@ -378,12 +468,13 @@ PM.atmosphere = (function () {
       }, { passive: true });
     }
     navEls = [...el.querySelectorAll('.brand__index button')];
-    cacheNav();
+    navRects = null;   // 磁吸中心在第一次指针移动时才读几何
     reconcileDesk();
   }
   function cacheNav() {
     navRects = navEls.map((b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   }
+  function placeShadow() { /* 阴影位置交给 CSS，保留空函数以免调用点散落 */ }
   function domUpdate(dt, vt) {
     const on = innerWidth > 560 && fine.matches && !reduced();
     if (cursor) cursor.style.visibility = on && pointer.inside && !vt ? 'visible' : 'hidden';
@@ -410,16 +501,28 @@ PM.atmosphere = (function () {
       phone.style.transform = `perspective(1400px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) translate3d(0,${breathe.toFixed(1)}px,0)`;
     }
     if (light) light.style.transform = `translate3d(${tilt.lx.toFixed(1)}px,${tilt.ly.toFixed(1)}px,0)`;
+    if (shadow) {
+      // 接触阴影：与倾斜反号、随呼吸微缩放，物理可信的"摆在桌上"
+      const dx = -tilt.ry * 3.2, dy = 6 + tilt.rx * 2.4 + breathe * .6;
+      const sc = 1 - breathe * .006;
+      shadow.style.transform = `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
+      shadow.style.opacity = pointer.inside || tilt.bx > .05 ? '.55' : '.45';
+      sShadow.dx = dx; sShadow.dy = dy;
+    }
     if (word) word.style.transform = `translateY(-50%) translate3d(${(-tx * 10).toFixed(1)}px,${(-ty * 8).toFixed(1)}px,0)`;
     if (glass) {
-      const sr = screenRect || (screenRect = doc.getElementById('screen').getBoundingClientRect());
-      const gx = ((pointer.x - sr.left) / sr.width - .5) * 60;
-      const gy = ((pointer.y - sr.top) / sr.height - .5) * 40;
-      glass.style.transform = `translate3d(${gx.toFixed(1)}px,${gy.toFixed(1)}px,0)`;
-      glass.style.opacity = pointer.inside && !vt ? '.5' : '0';
+      if (!pointer.inside) { glass.style.opacity = '0'; }
+      else {
+        const sr = screenRect || (screenRect = doc.getElementById('screen').getBoundingClientRect());
+        const gx = ((pointer.x - sr.left) / sr.width - .5) * 60;
+        const gy = ((pointer.y - sr.top) / sr.height - .5) * 40;
+        glass.style.transform = `translate3d(${gx.toFixed(1)}px,${gy.toFixed(1)}px,0)`;
+        glass.style.opacity = vt ? '0' : '.5';
+      }
     }
     // 磁吸：只拉导航，且与选中态的 4px 合成；偏移本身也阻尼，逐帧驱动时收掉它的 transform 过渡。
-    // 首次指针移动前不写：选中态的 4px 过渡完整留给 CSS
+    // 首次指针移动前不写、不读几何：选中态的 4px 过渡完整留给 CSS
+    if (pointer.moved && !navRects) cacheNav();
     if (navRects && pointer.moved) navEls.forEach((b, i) => {
       const c = navRects[i];
       const dx = pointer.x - c.x, dy = pointer.y - c.y;
@@ -482,10 +585,12 @@ PM.atmosphere = (function () {
     addEventListener('blur', () => { pointer.inside = false; });
     addEventListener('scroll', () => { scrollDirty = true; const w = [...scenes.values()].find((s) => s.kind === 'world'); if (w) w.rectDirty = true; }, { passive: true, capture: true });
     addEventListener('resize', () => {
-      stageRect = stage ? stage.getBoundingClientRect() : null;
+      stageRect = null;
       appRect = null;
       screenRect = null;
-      cacheNav();
+      navRects = null;
+      // 没有场景时直接回：resize 在启动期会触发，读 clientWidth/几何会逼一次全量布局
+      if (!scenes.size) return;
       const app = doc.getElementById('app');
       const d = scenes.get('desk');
       if (d && stage) resizeScene(d, stage.clientWidth, stage.clientHeight);
@@ -500,13 +605,67 @@ PM.atmosphere = (function () {
     if (mq.addEventListener) mq.addEventListener('change', onMq);
   }
 
+  /* ---------- 仪式：墨落入纸 / 小票盖章 ---------- */
+  const inkPool = [];
+  let inkAt = 0;
+  function inkDrop(x, y, color) {
+    if (reduced()) return;
+    const screen = doc.getElementById('screen');
+    if (!screen) return;
+    let n = inkPool[inkAt++ % 3];
+    if (!n) {
+      n = doc.createElement('span');
+      n.className = 'atmo-ink';
+      n.setAttribute('aria-hidden', 'true');
+      n.addEventListener('animationend', () => n.classList.remove('is-on'));
+      screen.appendChild(n);
+      inkPool.push(n);
+    }
+    n.style.left = x + 'px';
+    n.style.top = y + 'px';
+    n.style.setProperty('--ink', color || 'rgba(59,50,40,.5)');
+    n.classList.remove('is-on');
+    void n.offsetWidth;
+    n.classList.add('is-on');
+  }
+  function stamp(ticket) {
+    if (!ticket || ticket.querySelector('.atmo-stamp')) return;
+    const s = doc.createElement('span');
+    s.className = 'atmo-stamp';
+    s.setAttribute('aria-hidden', 'true');
+    s.textContent = '认';
+    ticket.appendChild(s);
+  }
+  function flareMonth(m) { const n = scenes.get('night'); if (n && n.flareMonth) n.flareMonth(m); }
+  function gust() { const y = scenes.get('youth'); if (y && y.gust) y.gust(); }
+  function setLamp(on) { const o = scenes.get('office'); if (o && o.setLamp) o.setLamp(on); }
+
+  /* ---------- 装订墨痕：滚过的日子左缘上墨 ----------
+     不另起 IO：复用 motion.js 里既有的 .reveal 观察器（见 M.initObservers），避免额外读几何逼布局 */
+
   function stats() {
     const drawing = [];
     for (const s of scenes.values()) if (s.visible && s.canvas.isConnected && !hidden && !reduced() && !window.__frozen) drawing.push(s.name);
     let particles = 0;
     for (const s of scenes.values()) particles += s.count || 0;
-    return { frames, loops, scenes: [...scenes.keys()], drawing, particles, lens: scenes.get('night') ? scenes.get('night').gon : 0, pointer: { x: pointer.x, y: pointer.y } };
+    const n = scenes.get('night');
+    let con = { stars: 0, drawn: 0, flare: -1, showerDone: false };
+    if (n && n.con) {
+      const segs = n.con.length - 1;
+      let done = 0;
+      for (let i = 0; i < segs; i++) done += Math.max(0, Math.min(1, (n.t - n.conT0 - i * .06) / .5));
+      con = { stars: n.con.length, drawn: segs ? done / segs : 0, flare: n.flare, showerDone: n.showerDone };
+    }
+    const y = scenes.get('youth');
+    const o = scenes.get('office');
+    return {
+      frames, loops, scenes: [...scenes.keys()], drawing, particles,
+      lens: n ? n.gon : 0, constellation: con, shadow: { dx: sShadow.dx, dy: sShadow.dy },
+      gust: y ? Math.max(0, 1 - (y.t - y.gustT) / 1.2) : 0,
+      lamp: o ? o.lamp : true,
+      pointer: { x: pointer.x, y: pointer.y },
+    };
   }
 
-  return { init, sync, bindStage, stats, drop, recache: cacheNav };
+  return { init, sync, bindStage, stats, drop, recache: () => { navRects = null; }, flareMonth, gust, setLamp, ink: inkDrop, stamp };
 })();

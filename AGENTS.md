@@ -40,11 +40,12 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 10. **启动显形分两段，别为了字体把整页藏住。** `boot()` 立刻加 `is-ready`，纸、照片、胶带先出来；`.screen/.brand/.desk` 加 `is-font-wait`（`-webkit-text-fill-color: transparent`），`doc.fonts.load` 完成或 1.5s 超时后再加 `fonts-ready` 并拿掉它。`fitStage()` 必须在 boot 最前面（只读 innerWidth/innerHeight），不能在 DOM 变更后写 `<html>` 的 `--fit` 触发整树强制回流。改这段先跑 `node tools/fonts-reveal.cjs`。**Playwright `page.screenshot()` 会等 `document.fonts.ready`，拍不到“字藏着”的中间态；这类跨时段证据用 CDP `Page.captureScreenshot`。**
 11. **回望页有两套时间轴。** 金线、点阵、墨迹是 CSS 动画/过渡，用 Chromium 步进器；19 年数字是 JS rAF，用 Playwright Clock 验延迟与滚动。不能把 CSS 步进帧里的 JS 数字当证据（它不随步进器走），也不能拿 Clock 帧证明 CSS 曲线。
 12. **氛围层（`atmosphere.js`）的合同。** 一条共享 rAF；画布 30fps 停笔式重绘、DOM 手感（倾斜/磁吸/光标伴侣）每帧走；读 `window.__frozen`，步进器冻结时画布保持上一帧，逐帧证据才确定。desk 场景桌面常驻，与一个页面场景（night / 三处净土）并发；`sync(app)` 幂等，`setWho`/`save` 重建回望 DOM 后重绑。屏外（IO）、标签隐藏、reduced-motion 都停笔；reduced 只留一帧静态。JS 逐帧驱动的元素必须收掉它的 transform 过渡（`.phone`、展台导航），否则与 CSS 过渡双重缓动发黏；启动关键帧一律 `backwards` 填充，播完把 transform 交还变量/JS。磁吸与 `.is-on` 的 4px 合成；闪回背照视差要合成基础 rotate。涟漪池挂 body（`#app` 的 animationend 会钉终态）。滚动条只主题化浏览器窗口那一条，本子与横卷轴仍刻意隐藏。改这段先跑 `node tools/atmosphere-web.cjs`（含 4x CPU 下展台/墨夜/净土滚动帧间隔探针）。
+13. **启动期不读几何。** 氛围层所有 `getBoundingClientRect` / `clientWidth` / `cacheNav` 都必须惰性（第一次指针移动、或有场景时的 resize 才读）；阴影位置交给 CSS（挂在 `.phone` 里 `z-index:-1`），不量 rect。实测：启动期同步读 rect 会在 4x CPU 下逼出 250–440ms 强制布局，直接打爆 `readyAt` / `longTotal`。同样，resize 处理器在没有场景时直接 return。
 
 ## 动效参数（当前值）
 - **按下**：`.is-down` 由 pointerdown/up 事件委托管理，勿用 `:active`。120ms `--ease-io`；便签和拍立得 scale .96 + 摆正 + `brightness(.94)` + 影子收到 .06，小件 scale .94。**松手** 350ms `--ease-spring` 回弹。写在悬停媒体查询外面。
 - **悬停**（仅 `hover: hover` 且 `pointer: fine`）：摆正、上浮 3px、影子 .44 变大变软，240ms `--ease-out`。
-- **入场**：`noteIn` 500ms `--ease-out`，stagger 34ms；拍立得 `develop` 1.05s；红笔圈 `draw` 延迟 .55s。首次加载 `.screen` 的 320ms 淡入沿用现值；字体显形是一次状态切换，不另加动画。
+- **入场**：`noteIn` 500ms `--ease-out`，stagger 34ms；红笔圈 `draw` 延迟 .55s。拍立得 `develop` 1.05s **只给"那年今日"那一张大拍立得**（`.reveal.in .flash .ph::before` 遮罩透明度显影 + `::after` 光扫），其余便签照片不跑——每张都跑两层合成动画在 4x 软件光栅下会多出约 0.5s 长任务（实测）。只有带 `.flash .ph` 的便签等显影/光扫收尾再撤 `.reveal`。首次加载 `.screen` 的 320ms 淡入沿用现值；字体显形是一次状态切换，不另加动画。
 - **回望揭晓**：19 年金线 `transform var(--t4) --ease-sheet`、逐条 60ms；末条起跑 420ms 后数字滚 640ms（2 位）。100 墨点同组 3ms、组间 80ms，`var(--t3) --ease-spring`，图例只动 opacity、与组首点同拍。墨迹柱 `transform var(--t4)`、逐月 28ms；808ms 第二拍峰值 opacity `var(--t2)`、句子 `rise var(--t4)`。reduced-motion 全部直接到终态。
 - **转场**：`tab` / `filter` / `paper` 240ms；`mood` 500ms，旧页虚化压暗再散开，新页晚 120ms 透出；`push` / `pop` 350ms，新页从右盖入、左缘带投影，旧页左让 26%；`open` / `close` 350ms，hero 组 .46s；`card` / `card-out` mcard 组 .44s；`memory-next` / `memory-prev` 350ms，卡面出、下一张进；`world` .46s。
 - **记忆卡手势**：横滑超过 64px 或速度 > .55px/ms 切上一张/下一张；下滑超过 88px 或速度 > .55px/ms 收回。档案封面横滑阈值 56px。
@@ -55,7 +56,8 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - **降级**：`prefers-reduced-motion` 时全部动画 .001ms，不走 View Transition。
 - 动的只有 transform 和 opacity，两处有意的例外：按下的 brightness、墨夜转场里快照的 blur。低端安卓真机帧率仍未测。
 - **屏外跳过布局**：只用 `.day + .day { content-visibility: auto; contain-intrinsic-size: auto … }`，左右各留 8px 防倾斜被 paint 包含裁掉；**不能加到带 `view-transition-name` 的元素或其命名子树上**。记忆卡开/收时 `motion.js` 给来源 `.day` 加 `is-mcard-source` 临时恢复 `visible`，转场后移除；`motion-v2.cjs` 第 18/19 组步进帧验这件事。滚动条尺寸变化与真机帧率仍需 B11 验证。
-- **氛围层**：展台尘 42 粒、墨夜星 100（三层 44/34/22）、天台萤火 26、交班蒸汽 14 + 暖 bokeh 12、书房灯尘 26；流星 9–16s 一颗、alpha ≤ .4。画布 DPR ≤ 1.75、30fps；指针阻尼 λ：倾斜 6 / 磁吸 8 / 镜头光 10。整机倾斜 ±2.2°/±3°、空闲呼吸 ±3px；磁吸 ≤ 3px、半径 110px；按压墨晕 360ms `--ease-out` 扩到 3.2 倍；启动 bloom .9s / 落定 .6s / 纸签 .7s `--ease-sheet`（backwards 填充）。雾 alpha .018 贴上下边缘——墨夜的暖灰底是 `--grain` 叠夜色的既有观感，别用雾再提亮。
+- **氛围层**：展台尘 34 粒、墨夜星 100（三层 44/34/22）、天台萤火 30、交班蒸汽 14 + 暖 bokeh 12、书房灯尘 26；流星 9–16s 一颗、alpha ≤ .4，进页一次流星雨（3 条 1.4s，按 who 只揭幕一次）。画布 DPR ≤ 1.75（desk 1.25）、30fps；指针阻尼 λ：倾斜 6 / 磁吸 8 / 镜头光 10。整机倾斜 ±2.2°/±3°、空闲呼吸 ±3px；磁吸 ≤ 3px、半径 110px；按压墨晕 360ms `--ease-out` 扩到 3.2 倍；启动 bloom .9s / 落定 .6s（**只位移不缩放**，缩放会把 44px 触控目标压到 44 以下）/ 纸签 .7s `--ease-sheet`（backwards 填充）。雾 alpha .018 贴上下边缘——墨夜的暖灰底是 `--grain` 叠夜色的既有观感，别用雾再提亮。
+- **数据成画与仪式（第 8 轮）**：墨夜总览星图 12 月星、半径 ∝ sqrt(月/峰值)、金线逐段 60ms stagger、alpha ≤ .35，弧 y=.32−.06·sin 避年份小字与胶卷；单档案不画星图（封面是照片）。`pickMonth` → `flareMonth`。保存墨落池挂 `.screen` z8（scrim 7 之上、sheet 9 之下），等 sheet 收起 320ms 再量落点、先持有 note 引用；晕色取该档案胶带色。小票合计 `is-set` 盖朱砂"认"章（reduced 也盖），章在 `#app` 内靠 animationend 钉成持久标记。接触阴影是 `.phone` 里的 DOM span（CSS 定位 `left:50%; bottom:-44px; z-index:-1`，预渲染椭圆渐变，JS 只写随 tilt/breathe 的相对偏移，不读几何），笔意拖尾 7 段 plain stroke、停笔 .22s 即消。天台 rest start/resume 阵风脉冲 1.2s；书房灯熄读 `is-lamp-off` 恢复、尘只留窗光侧。显影光扫 `.reveal.in .flash .ph::after` 1.05s 与 develop 同拍（只给那年今日那张）；装订墨痕 `.atmo-tick` **复用 `M.initObservers` 的 reveal 观察器**上墨（不另起 IO；另起 IO 每次切页 disconnect/重观会在 4x CPU 下多出几百毫秒长任务）。
 
 ## 技能自动触发表（按阶段自动调用，无需用户指示）
 

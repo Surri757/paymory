@@ -71,7 +71,7 @@ async function inspect(page) {
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const r = el.getBoundingClientRect();
-      if (r.width && r.height && (r.width < 44 || r.height < 44)) add('Ugly', 'small-target', el, Math.round(r.width) + '×' + Math.round(r.height) + ' / ' + (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40));
+      if (r.width && r.height && (r.width < 44 || r.height < 44)) add('Ugly', 'small-target', el, Math.round(r.width) + '×' + Math.round(r.height) + ' / ' + (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40) + ' / ' + getComputedStyle(el).transform + ' / down=' + el.classList.contains('is-down'));
     }
     let expectedMissing = 0;
     for (const img of root.querySelectorAll('img')) {
@@ -182,6 +182,9 @@ async function goTab(page, name) {
           s.errors.push('navigation: ' + e.message);
         }
         const scanShots = skipped ? [] : await scanPage(page, state).catch(() => []);
+        // 触控目标按静止态量：等按压回弹弹簧落定，否则量到的是按下/回弹中途的缩放
+        await page.waitForFunction(() => !document.querySelector('.pressable.is-down'), null, { timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(420);
         const issues = await inspect(page).catch((e) => [{ severity: 'Broken', kind: 'inspect-failed', selector: '', detail: e.message }]);
         const expectedMissing = issues.expectedMissing || 0;
         // fixture 故意缺图；这种 404 是测试数据的一部分，不算应用错误。其他 404 仍然算。

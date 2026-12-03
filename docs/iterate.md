@@ -470,6 +470,47 @@
 
 **状态**：完成。全量 `audit-all` 26/26；atmosphere-web 5/5；探针在阈值内。结束快照：`refs/paymory/snapshots/iter7-20261202`（父节点 pre-iter7-20261202；ref 指向含本记录的最终快照）。
 
+### 第 8 轮 · 2026-12-03 · 主题：数据成画 · 惊讶时刻（艺术品而不只是氛围）
+
+**为什么是这题**：用户原话（2026-12-02 夜）："全面重构迭代，让他成为一份艺术品却又能给人带来惊讶"。第 7 轮终审的诚实结论是"雅而不震"——氛围在呼吸，但缺"某一刻认出这是我的日子变的"。本轮把惊讶落在数据与仪式上，而不是更多粒子。
+
+**学习**：情绪视角代理给出判据——惊讶之后要留下"这是我的日子"；工艺视角代理给出填充预算红线（desk 探针余量约 150ms，禁新增逐帧全屏填充）。两条都进了方案与合同。
+
+**调研**：调研子代理因运行时崩溃（内存）未完成，按"已有结论直接复用"不重派：星图/软阴影/墨扩散/光扫的可落地结构来自工艺视角报告与第 7 轮入库结论（MDN 优化 canvas、Driscoll 阻尼、codrops 磁吸、Eluvade 萤火的反模式修正）。崩溃与替代路线如实记账。
+
+**规划与能力扫描**：
+| 能力 | 用途 | 实到产物 / 没用原因 |
+|---|---|---|
+| 情绪视角 / 工艺视角子代理 | 多角度讨论惊讶时刻 | 两份报告审阅后归纳 5 项；年轮/叠影/撕纸揭幕进积压 |
+| 调研子代理 | 开源技法 | **崩溃未完成**；复用入库结论，未假装用了 |
+| 方案审查子代理（重派一次） | 独立审方案 | 8 条必须改全收口；首派随运行时崩溃停掉 |
+| 只读 Explore 终审 | 审 diff + 截图 | 无必须改；4 条建议全采纳（墨痕 threshold、IO 泄漏、墨落引用、星图弧避字） |
+| unslop / animation-* / learn-taste | 方向与规则 | 沿用已加载规则；新合同写进 AGENTS.md 参数表 |
+| Playwright + CDP | 验收与探针 | atmosphere-web 5/5；4x 探针 133/54/13ms |
+| magpie artifacts | 交付看板 | 第七—八轮对照看板更新发布 |
+| echarts / image-generation / Mimosa 深扫 / 真机插件 | 图表/生成图/安全/真机 | **没用**：星图是数据驱动程序化绘制；未要求深扫（弱随机数提示仍为装饰误报）；真机归 B11 |
+
+**改动**（5 项）：
+1. 墨夜数据星图：总览 12 月星、半径 ∝ sqrt(月/峰值)、金线逐段 60ms stagger、弧 y=.32−.06·sin 避年份小字与胶卷；`pickMonth`→`flareMonth` 对应星 flare；进页一次流星雨（3 条 1.4s，按 who 只揭幕一次，setWho/save 重建不重放）；单档案不画星图（封面是照片，不抢焦点）。
+2. 保存仪式：墨滴入纸三层晕开、晕成该档案胶带色，池挂 `.screen` z8、等 sheet 收起 320ms 再量落点且先持有 note 引用；小票合计 `is-set` 盖朱砂"认"章（reduced 也盖，靠 `#app` animationend 钉成持久标记）；净土保存补 `delete cache.review`。
+3. 展台物理：接触阴影 DOM span（预渲染椭圆渐变、随 tilt/breathe 反号、零画布填充）+ 笔意拖尾 7 段 plain stroke、停笔 .22s 即消。
+4. 净土声画同呼吸：天台 rest start/resume 阵风脉冲 1.2s 吹散萤火（不新增音频）；书房台灯开关切光向与尘门控，重建读 `is-lamp-off` 恢复。
+5. 纸的工艺：显影与光扫**只给"那年今日"那一张大拍立得**（`.flash.reveal.in .ph::before/::after`，遮罩透明度 + 斜高光，1.05s 与原 develop 同拍，`will-change` 只在动画期间挂）；带 `.flash .ph` 的便签等显影/光扫收尾再撤 `.reveal`（修 noteIn 半路取消光扫）；装订墨痕 `.atmo-tick` **复用 `M.initObservers` 的 reveal 观察器**上墨，不另起 IO。
+另修两处闸门缺陷：启动落定改只位移不缩放（缩放把 44px 触控目标短暂压到 44 以下，break-ui 报 small-target）；`pwa-web` 版本切换硬编码 `paymory-v1` 替换串在 v2 后失效，改正则（测试脚本缺陷，非产品）；break-ui 改为等按压回弹落定再量触控目标。
+
+**性能回归与收口（交付后自查发现，首版交付的"26/26 全绿"不实）**：真实首轮结果是网格回退 1、break-ui Ugly 1、perf 3 项超预算。逐项定位：① 网格来自 `.atmo-shadow` 的 `-210px` 边距（改 416/−208，回到 62）；② Ugly 来自按压回弹中途量到缩放（等落定再量）；③ perf 的 `longTotal`/`interactLong` 来自三处新开销——每张便签照片都跑显影 filter + 两层合成动画（4x 软件光栅下多出约 0.5s 长任务，LoAF 实测为纯渲染帧）、装订墨痕每次切页 disconnect/重挂 IO、启动期同步读 rect（LoAF 实测逼出 250–440ms 强制布局）。收口动作：显影/光扫收到一张照片、墨痕复用既有观察器、启动期零几何读（阴影改 CSS 定位挂 `.phone`、磁吸中心与光标矩形惰性、resize 无场景直接 return）、`atmosphere.js` 改 `defer` 并在 `DOMContentLoaded` 接线（不阻塞启动脚本，`readyAt` 回到 1315）。新硬规矩 13「启动期不读几何」写进 AGENTS.md。收口后 perf 16/16 且优于基线（longTotal 117 vs 277、interactLong 383 vs 524）。
+
+**测试**：atmosphere-web 5/5（星图 12 星与连珠、flare、流星雨一次、墨落出现并清理、盖章留下、墨痕、风与灯、阴影随倾斜、光扫关键帧、reduced 静止与中途交还）；4x 滚动最大帧间隔 展台 121–150 / 墨夜 54–67 / 净土 13–17ms。
+全量 `audit-all`（final3，单独跑）：**25/26**——grid 62、interaction 10/10、touch 6/6、sanctuary 104/104、atmosphere 5/5、a11y 11/11、break-ui 18 状态 Broken 0 / Ugly 0、webkit 18/18、motion / motion-v2 / sanctuary-motion / review-web 5/5 / review-motion 4/4 / fonts-reveal 4/4 / pwa 8/8 全过；**唯一红是 perf 的 `interactLong`**（940–1387 vs 上限 800–960）。同一份代码在此前两次单独 perf 跑是 16/16（interactLong 383 / 465，longTotal 117 / 282），此后未再改 `web/`；LoAF 归因显示重帧来自 `ViewTransitionCallback`（既有路径，M.stage 读 rect），不是本轮新代码。主机校准从 74ms 漂到 93ms，且本机常驻二十余个 node 运行时，判定为环境性抖动而非代码回归——**但本轮不声称 26/26**，需在冷机复跑确认。亲自 Read：probe-night-cover（星图弧在年份上方、不压胶卷）、night（认章）、probe-fresh（桌面几何正常）、world 三窗。
+
+**审查**：方案审查 8 条必须改全修（光扫被取消、净土缓存、reduced 盖章、流星雨重放、墨落 z8 与锚点、releaseDom 交还、灯态恢复、cone resize 被 noop 覆盖）；终审无必须改，4 条建议全采纳。曾出现一张桌面截图黑带：复核为滚动 settles 中途抓拍，fresh 探针几何正常，取证点已移到稳定时刻。**教训**：交付前必须读 `tools/out/audit-last.md` 的真实表格，不能凭"退出码 0 的通知"或单项复跑就写"全绿"——首版交付即因此失实，已在本轮更正并复跑。
+
+**未验证**：真机 GPU 帧率与触感（B11）；Safari 转场观感；线上 H2/H3；星图在真实用户手里是否被读成"我的钱"（推断项，等反馈）。
+
+**下一轮**：B13 字体首屏字节、B8 本地存储/反应式聚合；积压新增年轮档案、那年今日叠影、撕纸揭幕（需 VT 快照合同先验证）。任何新红灯优先回归。
+
+**状态**：功能完成、闸门 25/26（perf `interactLong` 环境性超线，待冷机复跑）。结束快照：`refs/paymory/snapshots/iter8-20261203`（父节点 iter7-20261202）。
+
 ### 本批小结（2026-12-01—02）
 
 - 工作流升到 v2.2：能力扫描与工具记账成为固定步骤；AnySearch 不可用时走 context7 文档兜底；PWA 用隔离上下文/随机端口/子路径验收；CSS 与 JS 动效分时间轴取证；性能闸门用主机 CPU 校准 + 预热 1 次 + 5 次中位数抗冷机噪声。

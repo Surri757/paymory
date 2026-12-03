@@ -27,13 +27,12 @@
 /* 还没入场的先藏着。转场拍快照时拍到的就是"还没来"的样子，不会先露一帧再跳回去 */
 .reveal:not(.in):not(.anim-done) { opacity: 0; }
 .reveal.in { animation: noteIn .5s var(--ease-out) calc(var(--i, 0) * 34ms) both; }
-.reveal.in .ph img { animation: develop 1.05s var(--ease-out) .08s both; }
+/* 拍立得显影改在 atmosphere.css：用遮罩透明度做，合成层友好（filter 逐帧重绘照片在软件光栅下会吃掉近一秒长任务） */
 .in .ring path { animation: draw .7s var(--ease-out) .55s forwards; }
 .in .cal__ring path { animation: draw .5s var(--ease-out) calc(var(--i) * 45ms + .15s) forwards; }
 .anim-done { animation: none !important; }
 
 @keyframes noteIn { from { opacity: 0; transform: translate3d(0, 18px, 0) rotate(calc(var(--rr) * 2.4)) scale(.985); } }
-@keyframes develop { from { filter: brightness(1.5) saturate(.12) contrast(.82) sepia(0); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 /* rise 显式写出终点：用在默认透明度为 0 的元素上，只写起点的话播完还是看不见 */
 @keyframes rise { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: none; } }

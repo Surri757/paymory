@@ -260,6 +260,7 @@
     });
     section.querySelectorAll('.ink12 i[data-month]').forEach((bar) => bar.classList.toggle('is-on', bar.dataset.month === btn.dataset.month));
     line.textContent = btn.dataset.label;
+    if (PM.atmosphere) PM.atmosphere.flareMonth(Number(btn.dataset.month));
   }
 
   function setWho(id) {
@@ -318,6 +319,16 @@
       M.observe(c.el);
     }
     if (PM.atmosphere) PM.atmosphere.sync(app);
+    // 墨落入纸：等 sheet 收起、stack 缩放回正再量落点，晕成那张便签的胶带色
+    if (PM.atmosphere && !M.reduced()) {
+      const note = app.querySelector('.card.note');   // 先持有引用：320ms 内切页也不落错墨
+      setTimeout(() => {
+        if (!note || !note.isConnected) return;
+        const sr = screen.getBoundingClientRect();
+        const r = note.getBoundingClientRect();
+        PM.atmosphere.ink(r.left - sr.left + r.width / 2, r.top - sr.top + 24, S.getArchive(archive).tape);
+      }, 320);
+    }
     M.closeSheet();
     M.hap([15, 40, 25]);
     M.toast('贴好了。这是演示数据，刷新后还原');
@@ -468,6 +479,7 @@
       const memory = W.save(app);
       if (memory) {
         delete cache.home;
+        delete cache.review;
         M.hap([15, 40, 25]);
         M.toast('贴好了。这是演示数据，刷新后还原');
       }
@@ -612,7 +624,6 @@
     M.initMemoryGestures();
     M.initArchiveSwipe(app, stepArchive);
     W.init(doc);
-    if (PM.atmosphere) PM.atmosphere.init();
     sheet.innerHTML = U.sheet();
     syncChrome();
     const c = get('home');
@@ -623,6 +634,15 @@
     waitEls.forEach((el) => el.classList.add('is-font-wait'));
     M.observe(c.el);
     doc.documentElement.classList.add('is-ready');
+    // 氛围层是 defer 脚本：启动脚本跑完它才执行，这里等 DOMContentLoaded 再接线
+    const wireAtmosphere = () => {
+      if (!PM.atmosphere) return;
+      PM.atmosphere.init();
+      PM.atmosphere.bindStage($('stage'));
+      PM.atmosphere.sync(app);
+    };
+    if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wireAtmosphere);
+    else wireAtmosphere();
     const showText = () => {
       doc.documentElement.classList.add('fonts-ready');
       waitEls.forEach((el) => el.classList.remove('is-font-wait'));

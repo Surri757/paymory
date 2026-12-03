@@ -104,7 +104,8 @@
   <script src="js/motion.js"></script>
   <script src="js/sanctuary.js"></script>
   <script src="js/pwa.js"></script>
-  <script src="js/atmosphere.js"></script>
   <script src="js/main.js"></script>
+  <!-- 氛围层 defer：与 HTML 并行下载、不阻塞启动脚本（readyAt 不等它），解析在 DOMContentLoaded 前完成 -->
+  <script src="js/atmosphere.js" defer></script>
 </body>
 </html>

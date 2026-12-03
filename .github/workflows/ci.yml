@@ -16,6 +16,11 @@ jobs:
         run: |
           npm i -g playwright sharp
           npx playwright install --with-deps chromium
+      - name: 起本地静态服务（功能闸门需要 127.0.0.1:8377）
+        run: |
+          npx --yes http-server . -p 8377 -s -c-1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8377/web/index.html && break; sleep 1; done
+          curl -s -o /dev/null -w "server %{http_code}\n" http://127.0.0.1:8377/web/index.html
       - name: 静态与功能闸门
         run: node tools/audit-all.cjs --fast
       - name: 归档报告

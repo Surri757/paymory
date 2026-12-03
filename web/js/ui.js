@@ -21,21 +21,22 @@ PM.ui = (function () {
   };
 
   /* ---------- 图标 ---------- */
+  /* Lucide（lucide-static 1.85.0, ISC; Feather-derived MIT）. 图形统一，尺寸/笔画沿用项目约定。见 LUCIDE-LICENSE.txt */
   const IC = {
-    book: '<path d="M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M9.6 3.5v17M13.2 8.2h3.4M13.2 11.6h3.4"/>',
-    album: '<rect x="4.2" y="7.4" width="11" height="12" rx="2.2" transform="rotate(-8 9.7 13.4)"/><rect x="9.4" y="4.8" width="11" height="12" rx="2.2" transform="rotate(7 14.9 10.8)"/>',
-    moon: '<path d="M15.4 4.3a8.3 8.3 0 1 0 4.7 13.8A8.6 8.6 0 0 1 15.4 4.3Z"/><circle cx="19" cy="6.2" r="1.2" fill="currentColor" stroke="none"/>',
-    me: '<circle cx="12" cy="8.7" r="3.6"/><path d="M5.3 20c1.3-3.5 3.7-5.2 6.7-5.2s5.4 1.7 6.7 5.2"/>',
-    back: '<path d="M14.6 5.6 8.2 12l6.4 6.4"/>',
-    x: '<path d="M6.6 6.6l10.8 10.8M17.4 6.6 6.6 17.4"/>',
-    chev: '<path d="M9.6 6.6 15 12l-5.4 5.4"/>',
-    sense: '<path d="M4.8 9.4a10 10 0 0 1 14.4 0M7.9 12.6a5.6 5.6 0 0 1 8.2 0"/><circle cx="12" cy="16.8" r="1.3" fill="currentColor" stroke="none"/>',
-    stack: '<rect x="4.6" y="9.2" width="12.2" height="11" rx="1.8"/><path d="M8.4 6.6 18.2 5a1.8 1.8 0 0 1 2 1.5l1.2 9.4"/>',
-    dl: '<path d="M12 4.5v10M8.2 11 12 14.8 15.8 11M5.5 18.5h13"/>',
-    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4"/>',
-    list: '<path d="M8.5 6h11M8.5 12h11M8.5 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r=".8" fill="currentColor" stroke="none"/>',
+    book: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /> <path d="M2 6h4" /> <path d="M2 10h4" /> <path d="M2 14h4" /> <path d="M2 18h4" /> <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />',
+    album: '<path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" />',
+    moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />',
+    me: '<circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" />',
+    back: '<path d="m12 19-7-7 7-7" /> <path d="M19 12H5" />',
+    x: '<path d="M18 6 6 18" /> <path d="m6 6 12 12" />',
+    chev: '<path d="m9 18 6-6-6-6" />',
+    sense: '<path d="M6 8.32a7.43 7.43 0 0 1 0 7.36" /> <path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58" /> <path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8" /> <path d="M16.37 2a20.16 20.16 0 0 1 0 20" />',
+    stack: '<path d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z" /> <path d="m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845" />',
+    dl: '<path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" />',
+    grid: '<rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" />',
+    list: '<path d="M3 5h.01" /> <path d="M3 12h.01" /> <path d="M3 19h.01" /> <path d="M8 5h13" /> <path d="M8 12h13" /> <path d="M8 19h13" />',
   };
-  const icon = (n, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
+  const icon = (n, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${(IC[n] || '').replace(/\s+</g, '<')}</svg>`;
 
   /* ---------- 小零件 ---------- */
   function tape(key, i, extra) {

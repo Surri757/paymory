@@ -81,6 +81,8 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | `node tools/poster-test.cjs` | 分享卡片全流程并导出原图 |
 | `node tools/grid-audit.cjs` | 间距报告；总入口做“不得比上次更差”的棘轮 |
 | `node tools/icon-audit.cjs` | 12 个界面图标逐一匹配 Lucide 1.85.0，许可证与包装属性完整 |
+| `node tools/a11y-web.cjs` | 10 个页面状态的 axe 规则 + 模态框焦点/背景隔离；critical/serious 即失败 |
+| `node tools/contrast-audit.cjs` | 纸、卡纸、牛皮纸、墨夜的令牌对比度必须 ≥ 4.5:1 |
 
 - 子脚本统一用 `L.finish(errors)`，控制台错误必须变成非零退出码。
 - **动效验收只用 Chromium 步进器**。连拍截图和 CDP screencast 在 View Transition 期间都不可靠。WebKit 的边界见硬规矩第 8 条。
@@ -89,7 +91,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 ## 约定
 - 金额、日期、时间一律 `tabular-nums`；月和日都补零（`03.03`）。
 - 间距走 4px 网格；小控件内部允许 2px 微调，恰好居中的奇数值保留。
-- 界面禁止 emoji 当图标（贴纸是 SVG 插画，不是 emoji）。用户的全局偏好是 Lucide 图标；当前 `PM.ui.icon` 仍是自绘 SVG，替换已进积压清单，不要悄悄混用两套。
+- 界面禁止 emoji 当图标（贴纸是 SVG 插画，不是 emoji）。`PM.ui.icon` 统一使用 Lucide 1.85.0（许可证在 `web/js/LUCIDE-LICENSE.txt`），尺寸与 1.7 笔画沿用项目约定；不要混回自绘 SVG。状态栏系统图标、贴纸与手绘圈线不属于图标集。
 - 源码一律用 Write / Edit 写，Bash 写源码会被 Mimosa 钩子拦。
 - 账单 CSV 解析参考开源：KeepAccounts_v2.0、alipay2moneywiz。
 - 提交、推送只在用户要求时做；用户是主作者，要求推送时直接提交到 `main`，不开分支、不开 PR。

@@ -50,7 +50,7 @@ npx http-server . -p 8377 -c-1
 node tools/audit-all.cjs
 ```
 
-它跑静态检查、功能断言、真实触摸、三处净土、最坏数据（空本子 / 单条 / 长文本 / 大金额 / 大列表，滚到屏外并实际保存）、WebKit 冒烟、整页截图和确定性逐帧。报告在 `tools/out/audit-last.md`。动效只认 Chromium 步进器的帧；WebKit 目前只验最终状态和动画存在性，转场观感留真机。Lighthouse 移动基线：无障碍、最佳实践、SEO 均为 100。
+它跑静态检查、功能断言、真实触摸、三处净土、最坏数据（空本子 / 单条 / 长文本 / 大金额 / 大列表，滚到屏外并实际保存）、WebKit 冒烟、整页截图和确定性逐帧。报告在 `tools/out/audit-last.md`。动效只认 Chromium 步进器的帧；WebKit 目前只验最终状态和动画存在性，转场观感留真机。Lighthouse 移动基线：无障碍、最佳实践、SEO 均为 100。界面图标统一使用 Lucide 1.85.0，静态审计会阻止混回自绘 SVG。
 
 ## 路线
 
@@ -65,6 +65,7 @@ node tools/audit-all.cjs
 ```
 web/         一期网页版
 tools/       开发用的审计脚本，不参与站点运行
+tools/vendor/ 开发审计依赖（axe-core），不进站点运行时
 docs/        README 用图、迭代工作流、三处净土的行为合同
 prototype/   第一轮交互原型，仅作归档
 AGENTS.md    项目协作规则：转场与入场的规矩、动效参数、技能自动触发表

@@ -64,7 +64,13 @@ const OUT = path.join(__dirname, 'out');
     // 明确滚到章节顶：只 scrollIntoViewIfNeeded 可能让它停在视口底部，44% 阈值仍属于上一章
     await page.locator('.dots100').evaluate((el) => el.closest('.rv-s').scrollIntoView({ block: 'start' })); await wait(500);
     assert.equal(await page.locator('#progressName').textContent(), '去向');
-    await page.locator('.dot').first().click(); await wait();
+    await page.locator('.dl[data-id="wangcai"]').click(); await wait();
+    assert.equal(await page.locator('.dl[data-id="wangcai"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.dots100').evaluate((el) => el.classList.contains('has-focus')), true);
+    const dotFilters = await page.evaluate(() => [getComputedStyle(document.querySelector('.dot[data-id="wangcai"]')).filter, getComputedStyle(document.querySelector('.dot[data-id="barber"]')).filter]);
+    assert.notEqual(dotFilters[0], dotFilters[1], '图例高亮必须真的改变墨点 filter');
+    await page.locator('.dl[data-id="wangcai"]').click(); await wait();
+    await page.locator('.lines__r[data-id="wangcai"]').click(); await wait();
     assert.equal(await page.locator('.cover h1').textContent(), '旺财');
     assert.equal(await page.locator('.back').textContent(), '回望');
     await page.locator('[data-back]').click(); await wait();
@@ -72,7 +78,7 @@ const OUT = path.join(__dirname, 'out');
     await page.locator('[data-who="wangcai"]').click(); await wait(900);
     assert.equal(await page.locator('.rv-a__n').textContent(), '旺财');
     assert.equal(await page.locator('#progressTotal').textContent(), '08');
-    ok('墨夜章节进度、墨点入口与档案往返');
+    ok('墨夜章节进度、图例高亮与档案往返');
 
     await tab('home');
     await page.locator('.card.note[data-id]').first().click(); await wait(700);

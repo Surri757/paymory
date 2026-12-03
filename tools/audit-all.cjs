@@ -38,6 +38,8 @@ const CHECKS = [
   { id: 'poster', file: 'poster-test.cjs', group: 'full' },
   { id: 'motion', file: 'motion-web.cjs', group: 'full' },
   { id: 'motion-v2', file: 'motion-v2.cjs', group: 'full' },
+  { id: 'review-web', file: 'review-web.cjs', group: 'full', timeout: 180000 },
+  { id: 'review-motion', file: 'review-motion.cjs', group: 'full', timeout: 180000 },
   { id: 'sanctuary-motion', file: 'sanctuary-motion.cjs', group: 'full' },
   { id: 'fonts-reveal', file: 'fonts-reveal.cjs', group: 'full', timeout: 180000 },
   { id: 'perf', file: 'perf-web.cjs', group: 'full', timeout: 240000 },

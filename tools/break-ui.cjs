@@ -44,7 +44,7 @@ async function inspect(page) {
     }
     const ar = root.getBoundingClientRect();
     if (root.scrollWidth > root.clientWidth + 2) add('Broken', 'horizontal-overflow', root, root.scrollWidth + ' > ' + root.clientWidth);
-    const inScroller = (el) => !!el.closest('.reel, .film, .world-picks, .world-switch, .world-top, .tabs, .chips');
+    const inScroller = (el) => !!el.closest('.reel, .film, .ink12__x--pick, .world-picks, .world-switch, .world-top, .tabs, .chips');
     for (const el of root.querySelectorAll('*')) {
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;

@@ -328,10 +328,10 @@ PM.ui = (function () {
 
   /* ---------- 回望（墨夜） ---------- */
   function film(who) {
-    return `<nav class="film" aria-label="回望谁">
+    return `<nav class="film" aria-label="回望谁"><div class="film__track">
       <button class="film__it pressable${who === 'all' ? ' is-on' : ''}" data-who="all" aria-pressed="${who === 'all'}">${icon('stack')}<span>总览</span></button>
       ${S.archives.map((a) => `<button class="film__it pressable${who === a.id ? ' is-on' : ''}" data-who="${a.id}" aria-pressed="${who === a.id}" style="--accent:${a.tape}">${img(a.img, '', true, 96)}<span>${esc(a.name)}</span></button>`).join('')}
-    </nav>`;
+    </div></nav>`;
   }
 
   function bigNumber(n, unit, opts) {
@@ -352,7 +352,7 @@ PM.ui = (function () {
       ? (a.count > 0 && st.days > 0 ? `平均每条 ${S.money(Math.round(total / a.count))} · 一天 ${S.money(Math.round(total / st.days))}` : '还没有可平均的记忆')
       : (st.days > 0 ? `平均一天 ${S.money(Math.round(total / st.days))}` : '平均一天 ¥0');
     return `<div class="rv-ticket">
-      <p class="rv-ticket__h">${a ? esc(a.name) : 'Paymory · 账忘录'}<span>${a ? S.cnYear(a.since.getFullYear()) + ' — ' + S.cnYear(S.today.getFullYear()) : '2023 — ' + S.cnYear(S.today.getFullYear())}</span></p>
+      <p class="rv-ticket__h">${a ? esc(a.name) : 'Paymory · 账忘录'}<span>${a ? S.cnYear(a.since.getFullYear()) + ' — ' + S.cnYear(S.today.getFullYear()) : S.cnYear(S.archives.slice().sort((x, y) => x.since - y.since)[0].since.getFullYear()) + ' — ' + S.cnYear(S.today.getFullYear())}</span></p>
       ${rows.map((r, i) => `<p class="rv-ticket__r" style="--i:${i}"><span>${esc(r[0])}</span><span>${S.money(r[1])}</span></p>`).join('')}
       <p class="rv-ticket__t"><span>合计</span><span>${count(total, ' data-prefix="¥"')}</span></p>
       <p class="rv-ticket__f">${foot}</p>
@@ -372,7 +372,6 @@ PM.ui = (function () {
     const all = S.statsAll();
     const sorted = S.archives.slice().sort((x, y) => y.total - x.total);
     const top = sorted[0];
-    const share = top && all.total > 0 ? Math.round((top.total / all.total) * 100) : 0;
     const month = S.allMonthTotal();
     const peak = month.indexOf(Math.max(...month));
     const peakVal = Math.max(...month);
@@ -381,45 +380,57 @@ PM.ui = (function () {
     // "几段陪伴加在一起是多少年"：把每一段的天数加起来再换算
     const years = Math.round(byDays.reduce((s, a) => s + S.stats(a.id).days, 0) / 365);
     const maxDays = Math.max(1, ...byDays.map((a) => S.stats(a.id).days));
-    // 100 点阵：每个点 = 总花费的 1%，按档案从多到少分组；零花费时不画点
+    // 100 点阵：先各自四舍五入，再把差额放到最大项，点阵与“每 100 块”共用同一组数
+    const counts = sorted.map((a) => all.total > 0 ? Math.round((a.total / all.total) * 100) : 0);
+    let diff = 100 - counts.reduce((s, n) => s + n, 0);
+    while (all.total > 0 && diff !== 0 && counts.length) {
+      const i = counts.indexOf(Math.max(...counts));
+      counts[i] += diff > 0 ? 1 : -1;
+      diff += diff > 0 ? -1 : 1;
+    }
+    const share = counts[0] || 0;
     const dots = [];
+    const groupDelays = [];
     if (all.total > 0) {
-      let left = 100;
-      sorted.forEach((a, i) => { const n = i === sorted.length - 1 ? left : Math.round((a.total / all.total) * 100); left -= n; for (let k = 0; k < n; k++) dots.push(a.id); });
+      let clock = 0;
+      sorted.forEach((a, gi) => {
+        groupDelays.push(clock);
+        for (let k = 0; k < counts[gi]; k++) dots.push({ id: a.id, delay: clock + k * 3 });
+        clock += counts[gi] * 3 + 80; // 同组 3ms，组间 80ms；总错开 <1s
+      });
     }
     const scatter = sorted.length >= 4
       ? `<div class="scatter"><svg class="scatter__path" viewBox="0 0 300 240" aria-hidden="true"><path pathLength="1" d="M18 174C72 34 196 26 276 82M38 214C124 184 202 190 274 126"/></svg>${[3, 1, 2].map((k, i) => `<button class="mini-pol pressable" data-id="${sorted[k].id}" style="--r:${rot('sc' + k, 14)}deg;--i:${i}" aria-label="回望${esc(sorted[k].name)}">${img(sorted[k].img, '', true, [192, 320])}</button>`).join('')}<button class="mini-pol is-top pressable" data-id="${sorted[0].id}" style="--r:-3deg;--i:3" aria-label="回望${esc(sorted[0].name)}">${img(sorted[0].img, '', true, [192, 320])}</button></div>`
       : `<div class="scatter scatter--few">${sorted.map((a, i) => `<button class="mini-pol pressable${i === 0 ? ' is-top' : ''}" data-id="${a.id}" style="--r:${rot('sc' + i, 14)}deg;--i:${i}" aria-label="回望${esc(a.name)}">${img(a.img, '', true, [192, 320])}</button>`).join('')}</div>`;
     return `
       <section class="rv-s rv-cover">
-        <p class="rv-eyebrow">二〇二三 — 二〇二六</p>
+        <p class="rv-eyebrow">${S.cnYear(firsts[0].since.getFullYear())} — ${S.cnYear(S.today.getFullYear())}</p>
         ${bigNumber(all.days, '天', { max: 128 })}
         <p class="rv-line">从${esc(firsts[0].name)}开始</p>
         ${scatter}
       </section>
-      <section class="rv-s">
-        ${bigNumber(years, '年', { max: 148 })}
+      <section class="rv-s rv-years">
+        ${bigNumber(years, '年', { max: 148, cls: ' data-count-delay="420"' })}
         <p class="rv-line">${S.archives.length} 段陪伴加在一起</p>
         <div class="lines">${byDays.map((a, i) => `<button class="lines__r pressable" data-id="${a.id}" style="--i:${i}">
           <span class="lines__n">${esc(a.name)}</span><span class="lines__b" style="--w:${(S.stats(a.id).days / maxDays * 100).toFixed(1)}%"></span><span class="lines__d">${S.stats(a.id).days.toLocaleString('zh-CN')}</span></button>`).join('')}</div>
       </section>
       <section class="rv-s">
-        ${bigNumber(all.total, '', { prefix: '¥', max: 112, width: 300 })}
-        <p class="rv-line">平均一天 ${all.days > 0 ? S.money(Math.round(all.total / all.days)) : '¥0'}</p>
+        ${bigNumber(all.total, '', { prefix: '¥', max: 72, width: 300 })}
         ${receipt(null)}
       </section>
-      <section class="rv-s">
-        ${all.total > 0 ? `<p class="rv-say">每 100 块，<b>${share}</b> 块给了${esc(top.name)}</p>
-        <div class="dots100" role="group" aria-label="钱去了哪儿">${dots.map((id, i) => `<i class="dot" data-id="${id}" style="--c:${S.getArchive(id).tape};--i:${i}" title="${esc(S.getArchive(id).name)}" aria-hidden="true"></i>`).join('')}</div>
-        <div class="dots-legend">${sorted.map((a) => `<button class="dl pressable" data-id="${a.id}">${img(a.img, '', true, 96)}<span>${esc(a.name)}</span><b>${S.money(a.total)}</b></button>`).join('')}</div>` : `<p class="rv-say">还没有花钱的记忆</p><p class="rv-line">没花钱的陪伴，也记在这本本子里。</p>`}
+      <section class="rv-s rv-dots">
+        ${all.total > 0 ? `<p class="rv-say" data-dots-say aria-live="polite">每 100 块，<b>${share}</b> 块给了${esc(top.name)}</p>
+        <div class="dots100" role="group" aria-label="钱去了哪儿">${dots.map((d) => `<i class="dot" data-id="${d.id}" style="--c:${S.getArchive(d.id).tape};--i:${d.delay}" aria-hidden="true"></i>`).join('')}</div>
+        <div class="dots-legend">${sorted.map((a, i) => `<button class="dl pressable" data-id="${a.id}" data-share="${counts[i]}" data-name="${esc(a.name)}" style="--i:${groupDelays[i] || 0}" aria-pressed="false">${img(a.img, '', true, 96)}<span>${esc(a.name)}</span><b>${S.money(a.total)}</b></button>`).join('')}</div>` : `<p class="rv-say">还没有花钱的记忆</p><p class="rv-line">没花钱的陪伴，也记在这本本子里。</p>`}
       </section>
-      <section class="rv-s">
+      <section class="rv-s rv-ink">
         ${peakVal > 0 ? `<p class="rv-say">${CN_MONTH[peak]}月，墨最重</p>
-        <p class="rv-line">${S.money(month[peak])}，五月天来的那个月</p>
-        <div class="ink12">${[2024, 2025, 2026].map((y, r) => `<div class="ink12__row"><span class="ink12__y">${y}</span><div class="ink12__cells">${Array.from({ length: 12 }, (_, m) => {
-          const v = r === 2 ? month[m] : Math.round(month[m] * (r === 0 ? .42 : .66));
-          return `<i style="--h:${Math.max(.06, v / 1800).toFixed(3)};--i:${m}" class="${r === 2 && m === peak ? 'is-peak' : ''}"></i>`;
-        }).join('')}</div></div>`).join('')}</div>` : `<p class="rv-say">这个月还没有花销</p><p class="rv-line">等下一张便签贴进来。</p>`}
+        <p class="rv-line" data-month-line aria-live="polite">${S.cnYear(S.today.getFullYear())} · ${CN_MONTH[peak]}月 · ${S.money(month[peak])}${(S.months.shows && S.months.shows[peak] > 0) ? '，看了场演出' : '，这个月日子贴得最满'}</p>
+        <div class="ink12">
+          <div class="ink12__row"><span class="ink12__y">${S.today.getFullYear()}</span><div class="ink12__cells">${Array.from({ length: 12 }, (_, m) => `<i data-month="${m}" style="--h:${(month[m] / peakVal).toFixed(3)};--i:${m}" class="${m === peak ? 'is-peak is-on' : ''}" aria-hidden="true"></i>`).join('')}</div></div>
+          <div class="ink12__pick"><span class="ink12__pick-label">点月份看花销</span><div class="ink12__x ink12__x--pick">${Array.from({ length: 12 }, (_, m) => `<button type="button" data-month="${m}" data-label="${S.cnYear(S.today.getFullYear())} · ${CN_MONTH[m]}月 · ${S.money(month[m])}" aria-label="${S.cnYear(S.today.getFullYear())} · ${CN_MONTH[m]}月 · ${S.money(month[m])}" aria-pressed="${m === peak}" class="${m === peak ? 'is-on' : ''}">${m + 1}</button>`).join('')}</div></div>
+        </div>` : `<p class="rv-say">这个月还没有花销</p><p class="rv-line">等下一张便签贴进来。</p>`}
       </section>
       <section class="rv-s">
         <p class="rv-say">第一次们</p>
@@ -442,9 +453,9 @@ PM.ui = (function () {
     const month = S.months[a.id] || Array(12).fill(0);
     const topVal = Math.max(...month);
     const peaks = month.map((v, i) => (v === topVal ? i : -1)).filter((i) => i >= 0);
-    const peakTxt = topVal <= 0 ? '这个月还没有花销' : peaks.length > 1
+    const peakTxt = topVal <= 0 ? '这个月还没有花销' : S.cnYear(S.today.getFullYear()) + ' · ' + (peaks.length > 1
       ? peaks.slice(0, 2).map((m) => CN_MONTH[m] + '月').join('和') + '，各花了 ' + S.money(topVal)
-      : CN_MONTH[peaks[0]] + '月，花了 ' + S.money(topVal);
+      : CN_MONTH[peaks[0]] + '月，花了 ' + S.money(topVal));
     const perDay = st.days > 0 ? st.total / st.days : 0;
     // 一天多少钱，换算成一根冰棍或一杯奶茶，数字才有着落
     const cmp = perDay >= 15 ? '差不多一杯奶茶的钱' : perDay >= 4 ? '差不多一根冰棍的钱' : '比一根冰棍还便宜';
@@ -468,8 +479,8 @@ PM.ui = (function () {
         <p class="rv-line">中间隔着 ${count(st.count)} 条记忆</p>
       </section>
       <section class="rv-s">
-        ${bigNumber(st.total, '', { prefix: '¥', max: 112, width: 300 })}
-        <p class="rv-line">一天 ${S.money(Math.round(perDay))}，${cmp}</p>
+        ${bigNumber(st.total, '', { prefix: '¥', max: 72, width: 300 })}
+        <p class="rv-line">${cmp}</p>
         ${receipt(a)}
       </section>
       <section class="rv-s">
@@ -479,10 +490,10 @@ PM.ui = (function () {
           <div class="card__paper">${head(special, a)}<h3 class="note__what">${esc(special.what)}</h3>${amt(special)}${memo(special)}</div>
         </div>
       </section>
-      <section class="rv-s">
+      <section class="rv-s rv-ink">
         <p class="rv-say">${peakTxt}</p>
         <div class="ink12 ink12--one">
-          <div class="ink12__cells ink12__tall">${Array.from({ length: 12 }, (_, m) => `<i style="--h:${Math.max(.06, topVal > 0 ? month[m] / topVal : 0).toFixed(3)};--i:${m}" class="${topVal > 0 && month[m] === topVal ? 'is-peak' : ''}"></i>`).join('')}</div>
+          <div class="ink12__cells ink12__tall">${Array.from({ length: 12 }, (_, m) => `<i style="--h:${topVal > 0 ? (month[m] / topVal).toFixed(3) : '0'};--i:${m}" class="${topVal > 0 && month[m] === topVal ? 'is-peak' : ''}"></i>`).join('')}</div>
           <div class="ink12__x" aria-hidden="true">${CN_MONTH.map((c, i) => `<span>${i + 1}</span>`).join('')}</div>
         </div>
       </section>

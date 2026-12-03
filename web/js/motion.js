@@ -95,9 +95,23 @@ PM.motion = (function () {
   M.isTransitioning = () => !!activeVT;
 
   /* ================= 滚动入场与数字 ================= */
+  // 回望页的数字跟着章节入场走，不再被独立的 50% 观察器提前触发；19 年那张等金线最后一条起跑后再滚
+  const startReviewCounts = (section) => {
+    section.querySelectorAll('.cnt[data-count]:not([data-done])').forEach((el) => {
+      const delay = reduced() ? 0 : Number(el.dataset.countDelay) || 0;
+      if (delay) setTimeout(() => M.countUp(el), delay);
+      else M.countUp(el);
+    });
+  };
+  M.revealReview = (section) => { section.classList.add('in'); startReviewCounts(section); };
+
   M.initObservers = function (root) {
     io = new IntersectionObserver((list) => {
-      for (const en of list) if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      for (const en of list) if (en.isIntersecting) {
+        en.target.classList.add('in');
+        if (en.target.classList.contains('rv-s')) startReviewCounts(en.target);
+        io.unobserve(en.target);
+      }
     }, { root, rootMargin: '0px 0px -6% 0px', threshold: 0.01 });
     cio = new IntersectionObserver((list) => {
       for (const en of list) if (en.isIntersecting) { M.countUp(en.target); cio.unobserve(en.target); }
@@ -111,7 +125,9 @@ PM.motion = (function () {
       if (e.animationName !== 'noteIn') {
         el.style.opacity = cs.opacity;
         el.style.strokeDashoffset = cs.strokeDashoffset;
-        if (!el.closest('.pressable')) { el.style.transform = cs.transform; el.style.filter = cs.filter; }
+        if (!el.closest('.pressable')) el.style.transform = cs.transform;
+        // 墨点与墨迹柱的 filter 是交互状态（高亮/选中），不能被动画终态钉死；拍立得的显影 filter 仍要钉
+        if (!el.classList.contains('dot') && !el.matches('.ink12 i')) el.style.filter = cs.filter;
       }
       el.classList.add('anim-done');
       el.classList.remove('reveal');
@@ -126,7 +142,8 @@ PM.motion = (function () {
     });
     scope.querySelectorAll('.reveal:not(.in), .rv-s:not(.in), .rv-a:not(.in)').forEach((el) => io.observe(el));
     M.prime(scope);
-    scope.querySelectorAll('.cnt[data-count]:not([data-done])').forEach((el) => cio.observe(el));
+    scope.querySelectorAll('.rv-s.in').forEach(startReviewCounts);
+    scope.querySelectorAll('.cnt[data-count]:not([data-done])').forEach((el) => { if (!el.closest('.rv-s')) cio.observe(el); });
     scope.querySelectorAll('.rv-key').forEach(splitKeyword);
   };
 

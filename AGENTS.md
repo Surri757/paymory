@@ -16,13 +16,14 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 ## web/ 怎么读
 - `index.html` 依次加载 `css/tokens → base → parts → journal → night → sanctuary → motion`，`js/data → stickers → ui → motion → sanctuary → pwa → main`。classic script + 全局 `PM` 命名空间。
-- PWA：`manifest.webmanifest` + `sw.js` + `img/icon*.png`；正式域名自动注册 SW，本地默认不注册，只有 `?pwa=test` 才启用，避免缓存干扰开发与最坏数据注入。SW 安装缓存外壳，导航 network-first、资产 stale-while-revalidate；首次接管后把页面已用资源补进 Cache API，新版本先等待、用户点“刷新看看”才激活。
+- PWA：`manifest.webmanifest` + `sw.js` + `img/icon*.png`；正式域名自动注册 SW，本地默认不注册，只有 `?pwa=test` 才启用，避免缓存干扰开发与最坏数据注入；本地无查询页会注销测试 SW 并清 `paymory-` 缓存。SW 安装缓存外壳，导航 network-first、资产 stale-while-revalidate；首次接管后把页面已用资源补进 Cache API，新版本先等待、用户点“刷新看看”才激活。
 - 桌面是“深色桌面上摆一台手机”的展台，带展台导航、桌面照片和指针光照；≤560px 去掉展台，整屏就是本子。
 - 主标签：本子 / 档案夹 / 回望 / 扉页；标签栏正中“贴一张”。另有课后天台 / 交班以后 / 城市书房三处净土，从扉页或展台进入。
 - 字体：霞鹜文楷（97 个 unicode-range 切片，在 `fonts/lxgw/`），大数字用 Noto Serif SC 600 拉丁切片。不引外部字体。字体 CSS 用 `index.html` 里的 `<link>` 先于 `tokens.css` 加载，**不要改回 `@import`**（会多一个串行来回）。启动时纸和照片先显，字由 `is-font-wait` 藏到字体加载或 1.5s 超时。
 - 图片：原图在 `web/img/`，五档缩略图在 `web/img/thumb/`（96 / 192 / 240 / 320 / 480），由 `tools/img-thumbs.cjs` 生成，`thumb/manifest.json` 记录源图哈希与档位字节；小头像、小拍立得、贴纸册用 `PM.ui.img(src, alt, lazy, [1x, 2x])`（也接受单数字，自动配 `w*2`），便签里的大拍立得和档案封面继续用原图。新增照片后跑 `node tools/img-thumbs.cjs` 再 `--check`。
 - 颜色只从 `tokens.css` 取：墨三档、朱砂 `--red #B5432F`、纸、墨夜的金与奶白。淡墨 `--muted-on-paper / --ink-3 #7A6A52` 用于要读的小字，纸上对比度 ≥ 4.5:1；牛皮纸用更深的 `#6B5B45` 与朱砂 `#A23B28`；墨夜淡奶白 `--cream-3 #9A8A70`。不要为了“更淡”破坏对比度，`tools/contrast-audit.cjs` 是硬闸门。
 - 全部是演示数据，在 `js/data.js` 的 `PM.store` 里，“今天”取当天，不落库。`tools/break-ui.cjs` 靠 data.js 里的 `__PAYMORY_FIXTURE_ANCHOR__` 注入最坏数据；不要删那行锚点。
+- 回望页的数字必须能指回真实数据：墨迹只画当前一年、按 `max(month)` 归一化，100 点与“每 100 块”共用同一套 100 点分配；月份句由数据推导，不写死。贴一张后至少 `delete cache.review`。档案总额/次数/月份的即时重算，以及 archives/me/detail 的缓存失效矩阵，仍归 B8，不要在演示层偷偷改语义。
 
 ## 转场与入场的硬规矩
 都是确定性逐帧验证踩出来的，改动前先看 `tools/motion-web.cjs` 的产出。
@@ -37,11 +38,13 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 8. **步进器的边界**：Chromium 的步进帧可以判断转场视觉；Playwright WebKit 的截图捕不到转场伪元素（2026-12-01 四组对照实测），只能验最终状态与动画存在性。WebKit 转场中的观感必须真机看，不能拿它的步进帧改产品。
 9. **模态框**：sheet / 记忆卡 / 分享卡统一走 `M.modal`：打开后背景 `.stack` inert、焦点移到对话框容器、Tab 限制在框内，关闭后归还焦点。不要绕过它直接 `hidden = false`。
 10. **启动显形分两段，别为了字体把整页藏住。** `boot()` 立刻加 `is-ready`，纸、照片、胶带先出来；`.screen/.brand/.desk` 加 `is-font-wait`（`-webkit-text-fill-color: transparent`），`doc.fonts.load` 完成或 1.5s 超时后再加 `fonts-ready` 并拿掉它。`fitStage()` 必须在 boot 最前面（只读 innerWidth/innerHeight），不能在 DOM 变更后写 `<html>` 的 `--fit` 触发整树强制回流。改这段先跑 `node tools/fonts-reveal.cjs`。**Playwright `page.screenshot()` 会等 `document.fonts.ready`，拍不到“字藏着”的中间态；这类跨时段证据用 CDP `Page.captureScreenshot`。**
+11. **回望页有两套时间轴。** 金线、点阵、墨迹是 CSS 动画/过渡，用 Chromium 步进器；19 年数字是 JS rAF，用 Playwright Clock 验延迟与滚动。不能把 CSS 步进帧里的 JS 数字当证据（它不随步进器走），也不能拿 Clock 帧证明 CSS 曲线。
 
 ## 动效参数（当前值）
 - **按下**：`.is-down` 由 pointerdown/up 事件委托管理，勿用 `:active`。120ms `--ease-io`；便签和拍立得 scale .96 + 摆正 + `brightness(.94)` + 影子收到 .06，小件 scale .94。**松手** 350ms `--ease-spring` 回弹。写在悬停媒体查询外面。
 - **悬停**（仅 `hover: hover` 且 `pointer: fine`）：摆正、上浮 3px、影子 .44 变大变软，240ms `--ease-out`。
 - **入场**：`noteIn` 500ms `--ease-out`，stagger 34ms；拍立得 `develop` 1.05s；红笔圈 `draw` 延迟 .55s。首次加载 `.screen` 的 320ms 淡入沿用现值；字体显形是一次状态切换，不另加动画。
+- **回望揭晓**：19 年金线 `transform var(--t4) --ease-sheet`、逐条 60ms；末条起跑 420ms 后数字滚 640ms（2 位）。100 墨点同组 3ms、组间 80ms，`var(--t3) --ease-spring`，图例只动 opacity、与组首点同拍。墨迹柱 `transform var(--t4)`、逐月 28ms；808ms 第二拍峰值 opacity `var(--t2)`、句子 `rise var(--t4)`。reduced-motion 全部直接到终态。
 - **转场**：`tab` / `filter` / `paper` 240ms；`mood` 500ms，旧页虚化压暗再散开，新页晚 120ms 透出；`push` / `pop` 350ms，新页从右盖入、左缘带投影，旧页左让 26%；`open` / `close` 350ms，hero 组 .46s；`card` / `card-out` mcard 组 .44s；`memory-next` / `memory-prev` 350ms，卡面出、下一张进；`world` .46s。
 - **记忆卡手势**：横滑超过 64px 或速度 > .55px/ms 切上一张/下一张；下滑超过 88px 或速度 > .55px/ms 收回。档案封面横滑阈值 56px。
 - **sheet**：500ms `--ease-sheet` 弹出，300ms 加速收起；拖拽超过高度三成或甩得够快（> .5px/ms）收起。
@@ -80,8 +83,8 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 
 | 命令 | 做什么 |
 |---|---|
-| `node tools/audit-all.cjs` | **总入口**：全部 23 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
-| `node tools/perf-web.cjs` | H2 + 文本压缩 + 4x CPU + Slow 4G，三次冷加载取中位数；量 LCP/CLS/长任务/字节/字体切片/交互；和 `tools/perf-baseline.json` 比。`--gpu --tag=gpu` 看 GPU 帧间隔，`--update` 只在有意的性能改动后刷新基线 |
+| `node tools/audit-all.cjs` | **总入口**：全部 25 项检查；最坏数据默认跑 worst + empty / 390 的 18 个状态，`--fast` 只跑静态与功能断言，`--full-data` 跑四组×三宽度的 108 状态（数据/布局改动时用）；产出 `tools/out/audit-last.json` / `.md` |
+| `node tools/perf-web.cjs` | H2 + 文本压缩 + 4x CPU + Slow 4G，主机 CPU 校准 + 预热 1 次 + 测 5 次取中位数；CPU 类指标按实测主机漂移归一化，网络类直接比；和 `tools/perf-baseline.json` 比。`--gpu --tag=gpu` 看 GPU 帧间隔，`--update` 只在有意的性能改动后刷新基线 |
 | `node tools/fonts-reveal.cjs` | CDP 真实帧验“纸先出、字等字体”：慢字体 / 1.5s 超时 / 即时三组，标题区域按像素查墨 |
 | `node tools/pwa-web.cjs` | 自带静态服务验 manifest / 图标 / SW 注册 / 完整离线缓存 / 断网重载 / 更新提示与激活刷新；不依赖开发服务器 |
 | `node tools/pwa-icons.cjs` | 从 `web/img/icon.svg` 生成 152/167/180/192/512 与 maskable 图标 |
@@ -91,6 +94,8 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 | `node tools/shots-web.cjs` | 23 张桌面整页截图 |
 | `node tools/shots-mobile.cjs` | 6 张手机全屏截图 |
 | `node tools/motion-web.cjs` / `motion-v2.cjs` | Chromium 确定性逐帧；v2 还验屏外 `.day` 里记忆卡的开/收（来源段临时 `is-mcard-source`） |
+| `node tools/review-web.cjs` | 回望真实年份/峰值/100 点、月份点读、图例高亮、贴一张后回望缓存、reduced-motion |
+| `node tools/review-motion.cjs` | 回望金线/点阵/墨迹用步进器，19 年数字延迟用 Playwright Clock；两套时间轴分开验 |
 | `node tools/sanctuary-web.cjs` / `sanctuary-motion.cjs` | 三处净土功能断言与逐帧 |
 | `node tools/interaction-web.cjs` / `touch-mobile.cjs` | 交互断言 / CDP 真实触摸 |
 | `node tools/poster-test.cjs` | 分享卡片全流程并导出原图 |
@@ -110,6 +115,7 @@ Paymory = pay + memory。记录消费与陪伴的记忆应用：记忆（原子�
 - 间距走 4px 网格；小控件内部允许 2px 微调，恰好居中的奇数值保留。
 - 图片尺寸跟着显示走：24–44px 的圆头像用 96/192，104–180px 的小拍立得用 192/320 或 240/480，125–240px 的小背照用 240/480；便签大拍立得和档案封面用原图。`srcset` 两档都必须是实际生成的资源，传错档位由 `PM.ui.img` 回退原图，不能产生 404；`--check` 还会抓源图已变但缩略图过期。
 - PWA 资源变更要同时看 `sw.js`：新核心文件进 `SHELL`，首次加载才用到的字体/图片由 `CACHE_URLS` 补缓存；改 SW 必须升 `CACHE` 版本号。本地测试只用 `?pwa=test`，不要让默认开发地址注册 SW。
+- 横向滚动容器（胶片、月份轴）自身要 `min-width:0`，子内容才不会撑破 `#app`；新增 intentional scroller 要同步 `break-ui.cjs` 的 `inScroller` 白名单。`animationend` 的终态钉制不要钉 `.dot` / `.ink12 i` 的 `filter`——它们是图例高亮与月份选中状态，不是动画终态。
 - 界面禁止 emoji 当图标（贴纸是 SVG 插画，不是 emoji）。`PM.ui.icon` 统一使用 Lucide 1.85.0（许可证在 `web/js/LUCIDE-LICENSE.txt`），尺寸与 1.7 笔画沿用项目约定；不要混回自绘 SVG。状态栏系统图标、贴纸与手绘圈线不属于图标集。
 - 源码一律用 Write / Edit 写，Bash 写源码会被 Mimosa 钩子拦。
 - 账单 CSV 解析参考开源：KeepAccounts_v2.0、alipay2moneywiz。

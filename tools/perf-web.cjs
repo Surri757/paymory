@@ -6,10 +6,12 @@
  *   2. 脚本化交互：开记忆卡到可见、转场结束、Esc 收回、切到档案夹再回本子——用 Event Timing 量输入到处理完的时长
  *   3. 滚动：1.8 秒里 rAF 的最大帧间隔（卡顿的代理指标）
  * 各指标取 RUNS 次的中位数。有 tools/perf-baseline.json 时按容差比较，超了就 FAIL。
+ * 主机速度校准：先跑固定 CPU 循环，基线记录 _hostMs；审计后段机器变慢时，CPU 类指标按实测漂移归一化，网络类指标直接比。
  *
  * 用法：
- *   node tools/perf-web.cjs                 跑三次，和基线比（没有基线只报告）；自带 gzip 静态服务在 8378
- *   node tools/perf-web.cjs --runs=5        多跑几次
+ *   node tools/perf-web.cjs                 预热 1 次 + 测 5 次取中位数，和基线比（没有基线只报告）；自带 H2 静态服务在 8378
+ *   node tools/perf-web.cjs --runs=3        测 3 次（仍先预热）
+ *   node tools/perf-web.cjs --warmup=false  不预热（只用于排查冷机差异）
  *   node tools/perf-web.cjs --update        默认移动档 headless 跑完才覆盖基线；GPU/tag/desktop 不允许更新
  *   node tools/perf-web.cjs --desktop       1280×900 桌面展台，只报告，不碰基线
  *   node tools/perf-web.cjs --gpu --tag=gpu 有头 + GPU 光栅（窗口在屏幕外）：看首帧与滚动的真实帧间隔，不进基线
@@ -28,7 +30,8 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const m = a.match(/^--([^=]+)(?:=(.*))?$/);
   return m ? [m[1], m[2] === undefined ? true : m[2]] : [a, true];
 }));
-const RUNS = Math.max(1, Number(args.runs || 3));
+const RUNS = Math.max(1, Number(args.runs || 5));
+const WARMUP = args.warmup === false ? 0 : 1;
 const PORT = Number(args.port || 8378);
 // --root 指向别的目录（比如从快照里解出来的旧版 web/）就能在同一套服务下量“改前”
 const SERVE = args.root ? path.resolve(String(args.root)) : ROOT;
@@ -223,6 +226,28 @@ const median = (arr) => { const s = [...arr].sort((a, b) => a - b); return s.len
 const r1 = (x) => Math.round(x * 10) / 10;
 const kb = (b) => r1(b / 1024);
 
+/* 主机速度校准：不经过应用、不加 4x 节流，跑固定 CPU 循环。审计后段机器热降频/被占用时，
+   用实测漂移归一化 CPU 类指标；网络类指标仍直接比。基线用 --update 记录 _hostMs。 */
+async function calibrateHost() {
+  const browser = await ENGINES.chromium.launch({ executablePath: findChrome() });
+  try {
+    const page = await browser.newPage();
+    const values = [];
+    for (let i = 0; i < 3; i++) {
+      const r = await page.evaluate(() => {
+        const t0 = performance.now();
+        let x = 0;
+        for (let j = 0; j < 20000000; j++) x = (x + j * 3) % 1000003;
+        return { ms: performance.now() - t0, x };
+      });
+      values.push(r.ms);
+    }
+    return r1(median(values));
+  } finally {
+    await browser.close();
+  }
+}
+
 async function runOnce(i) {
   const width = DESKTOP ? 1280 : 390, height = DESKTOP ? 900 : 844;
   const { browser, page, pageErrors } = await launch(async ({ page: p, ctx }) => {
@@ -281,9 +306,15 @@ async function runOnce(i) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
+  const hostMs = await calibrateHost();
+  console.log(`host 校准 ${hostMs}ms（固定 CPU 循环，不加 4x 节流）`);
   const own = args.url ? null : await startServer(PORT);
   const runs = [];
   try {
+    for (let i = 0; i < WARMUP; i++) {
+      const row = await runOnce(-1);
+      console.log(`warm-up  ready ${row.readyAt}ms · LCP ${row.lcp}ms · 开卡 ${row.openVisible}ms（不计入中位数）`);
+    }
     for (let i = 0; i < RUNS; i++) {
       const t = Date.now();
       const row = await runOnce(i);
@@ -298,7 +329,7 @@ async function runOnce(i) {
   for (const k of keys) med[k] = r1(median(runs.map((r) => r[k])));
   const last = runs[runs.length - 1];
   const report = {
-    date: new Date().toISOString(), url: URL, runs: RUNS, desktop: DESKTOP,
+    date: new Date().toISOString(), url: URL, runs: RUNS, warmup: WARMUP, desktop: DESKTOP, hostMs,
     throttle: { cpu: CPU, latencyMs: NET.latency, downKbps: Math.round(NET.down * 8 / 1000), upKbps: Math.round(NET.up * 8 / 1000), cache: false },
     viewport: DESKTOP ? '1280x900@1x' : '390x844@2x',
     median: med, lcpEl: last.lcpEl, fonts: last.fonts, imgs: last.imgs, imgsFirst: last.imgsFirst, longList: last.longList, protocol: last.proto || PROTOCOL, raster: last.raster, events: last.events, samples: runs,
@@ -309,8 +340,12 @@ async function runOnce(i) {
   /* 和基线比：相对容差，只在移动档做 */
   let lines = [];
   let failed = 0;
+  let hostDrift = 1;
   if (!DESKTOP && !TAG && fs.existsSync(BASELINE)) {
     const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
+    const baseHost = Number(base._hostMs) || 0;
+    hostDrift = baseHost > 0 ? Math.max(1, hostMs / baseHost) : 1;
+    const cpuKeys = new Set(['longTotal', 'longMax', 'openVisible', 'openSettle', 'closeHidden', 'closeSettle', 'tabDom', 'tabSettle', 'backSettle', 'clickSync', 'closeSync', 'tabSync', 'backSync', 'maxEvent', 'maxDelay', 'interactLong', 'maxGap']);
     const tol = {
       readyAt: (b) => b * 1.15 + 100, textAt: (b) => b * 1.15 + 100, lcp: (b) => b * 1.15 + 100, cls: (b) => b + 0.05, longTotal: (b) => b * 1.2 + 100,
       transferKB: (b) => b * 1.05 + 10, fontKB: (b) => b * 1.05 + 10, fontN: (b) => b + 1, imgKB: (b) => b * 1.05 + 10, reqN: (b) => b * 1.05 + 2,
@@ -320,18 +355,22 @@ async function runOnce(i) {
     for (const [k, lim] of Object.entries(tol)) {
       if (k === 'maxGap' && !!base._gpu !== GPU) continue; // 帧间隔依赖光栅方式，headless 与 GPU 的基线不互比
       if (!(k in base) || base[k] <= 0) continue;
-      const limit = lim(base[k]);
-      const ok = med[k] >= 0 && med[k] <= limit;
+      const cpu = cpuKeys.has(k);
+      const rawLimit = lim(base[k]) * (cpu ? hostDrift : 1);
+      const normalized = med[k] / (cpu ? hostDrift : 1);
+      const ok = normalized >= 0 && normalized <= lim(base[k]);
       if (!ok) failed++;
-      lines.push(`${ok ? 'PASS' : 'FAIL'}  ${k.padEnd(11)} ${String(med[k]).padStart(8)}  基线 ${String(base[k]).padStart(8)}  上限 ${r1(limit)}`);
+      lines.push(`${ok ? 'PASS' : 'FAIL'}  ${k.padEnd(11)} ${String(med[k]).padStart(8)}  基线 ${String(base[k]).padStart(8)}  上限 ${r1(rawLimit)}${cpu && hostDrift > 1 ? `  ×${hostDrift.toFixed(2)} 主机漂移` : ''}`);
     }
     const other = keys.filter((k) => !(k in tol));
     lines.push(`INFO  其余指标（中位数）：` + other.map((k) => `${k} ${med[k]}`).join(' · '));
+    lines.push(`INFO  主机校准 ${hostMs}ms · 基线 ${baseHost || '未记录'}ms · CPU 指标归一化漂移 ×${hostDrift.toFixed(2)}`);
   } else {
     lines = keys.map((k) => `INFO  ${k.padEnd(11)} ${med[k]}`);
+    lines.push(`INFO  主机校准 ${hostMs}ms（基线未记录，不做漂移归一化）`);
   }
   if (args.update && !DESKTOP && !TAG && !GPU) {
-    fs.writeFileSync(BASELINE, JSON.stringify({ ...med, _date: report.date, _gpu: GPU, _protocol: report.protocol, _note: 'tools/perf-web.cjs 的移动档中位数；只在有意的性能改动后用 --update 刷新' }, null, 2) + '\n');
+    fs.writeFileSync(BASELINE, JSON.stringify({ ...med, _date: report.date, _hostMs: hostMs, _gpu: GPU, _protocol: report.protocol, _note: 'tools/perf-web.cjs 的移动档中位数；只在有意的性能改动后用 --update 刷新' }, null, 2) + '\n');
     lines.push(`INFO  基线已更新 → ${path.relative(ROOT, BASELINE)}`);
   } else if (args.update) {
     errors.push('--update 只允许默认的移动档 headless 跑；GPU/tag/desktop 报告不写基线');
@@ -339,7 +378,7 @@ async function runOnce(i) {
   const md = [
     `# 性能基线 · ${DESKTOP ? '桌面展台 1280×900' : '手机 390×844 @2x'}`,
     '',
-    `节流：CPU ${CPU}x · 下行 ${report.throttle.downKbps} kbps · 上行 ${report.throttle.upKbps} kbps · ${NET.latency} ms · 冷缓存 · ${RUNS} 次取中位数 · 协议 ${report.protocol} · 文本压缩（brotli/gzip）· 光栅 ${report.raster} · ${report.date.slice(0, 16).replace('T', ' ')}`,
+    `节流：CPU ${CPU}x · 下行 ${report.throttle.downKbps} kbps · 上行 ${report.throttle.upKbps} kbps · ${NET.latency} ms · 冷缓存 · 预热 ${WARMUP} 次 + 测量 ${RUNS} 次取中位数 · 协议 ${report.protocol} · 文本压缩（brotli/gzip）· 光栅 ${report.raster} · 主机校准 ${hostMs}ms · 漂移 ×${hostDrift.toFixed(2)} · ${report.date.slice(0, 16).replace('T', ' ')}`,
     '',
     `LCP 元素：\`${last.lcpEl || '?'}\`（面积 ${last.lcpSize}）`,
     '',

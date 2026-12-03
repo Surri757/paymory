@@ -103,7 +103,7 @@ html:not(.is-ready) .screen { opacity: 0; }
 /* 页面这一层的名字给 .app（看得见的那一屏），不给 .page（整张长纸）。
    给了 .page 的话，快照有四千多像素高，转场时会连标签栏和状态栏一起盖住，结束了才弹回来 */
 .app { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; view-transition-name: page; }
+  overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; scroll-padding-top: 132px; view-transition-name: page; }
 .app::-webkit-scrollbar { display: none; }
 .page { min-height: 100%; padding: 64px 16px 28px; }
 .page--night { padding: 56px 28px 28px; }
@@ -142,6 +142,7 @@ html:not(.is-ready) .screen { opacity: 0; }
   transform: rotate(-3deg); pointer-events: none;
   -webkit-mask: var(--tape-mask) center / 100% 100% no-repeat; mask: var(--tape-mask) center / 100% 100% no-repeat; }
 .screen[data-mood="night"] .compose { background-color: var(--night-2); background-image: none; border-color: var(--nline); color: var(--gold); }
+.screen[data-mood="night"] .compose::before { opacity: .6; }
 
 /* ================= sheet 弹出时，下面的纸往后退 ================= */
 .screen.is-sheet .stack { transform: scale(.94); border-radius: 22px; }
@@ -239,7 +240,7 @@ html:not(.is-ready) .brand, html:not(.is-ready) .desk { opacity: 0; }
 .screen[data-mood="night"] .tab__mark { background: var(--gold); }
 .compose { background-color: #F9F1E1; border-color: rgba(181,67,47,.38); box-shadow: 0 4px 0 rgba(181,67,47,.07), 0 10px 20px rgba(67,42,24,.14); }
 .scroll-progress {
-  position: absolute; z-index: 6; right: 7px; bottom: 92px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  position: absolute; z-index: 6; right: 7px; bottom: 104px; display: flex; flex-direction: column; align-items: center; gap: 8px;
   width: 20px; color: var(--gold-2); pointer-events: none; font: 10px/1 var(--font-num); font-variant-numeric: tabular-nums;
 }
 .scroll-progress[hidden] { display: none !important; }
@@ -275,5 +276,5 @@ html:not(.is-ready) .brand, html:not(.is-ready) .desk { opacity: 0; }
   .stage__light, .stage__word, .brand, .desk { display: none; }
   .phone { width: 100%; height: 100dvh; min-height: 560px; border: 0; border-radius: 0; box-shadow: none; transform: none !important; }
   .screen { border-radius: 0; }
-  .scroll-progress { right: 4px; bottom: 88px; }
+  .scroll-progress { right: 4px; bottom: 104px; }
 }

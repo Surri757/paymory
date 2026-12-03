@@ -229,6 +229,38 @@
     M.openMemory(id, source);
   }
 
+  function toggleDots(btn) {
+    const section = btn.closest('.rv-s');
+    const dots = section.querySelector('.dots100');
+    const say = section.querySelector('[data-dots-say]');
+    if (!dots || !say) return;
+    if (!say.dataset.original) say.dataset.original = say.innerHTML;
+    const on = btn.getAttribute('aria-pressed') === 'true';
+    M.hap(8);
+    section.querySelectorAll('.dl[data-id]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    dots.classList.remove('has-focus');
+    dots.querySelectorAll('.dot').forEach((d) => d.classList.remove('is-on'));
+    if (on) { say.innerHTML = say.dataset.original; return; }
+    btn.setAttribute('aria-pressed', 'true');
+    dots.classList.add('has-focus');
+    dots.querySelectorAll('.dot[data-id="' + btn.dataset.id + '"]').forEach((d) => d.classList.add('is-on'));
+    say.innerHTML = `每 100 块，<b>${btn.dataset.share}</b> 块给了${U.esc(btn.dataset.name)}`;
+  }
+
+  function pickMonth(btn) {
+    const section = btn.closest('.rv-s');
+    const line = section.querySelector('[data-month-line]');
+    if (!line) return;
+    M.hap(8);
+    section.querySelectorAll('button[data-month]').forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    section.querySelectorAll('.ink12 i[data-month]').forEach((bar) => bar.classList.toggle('is-on', bar.dataset.month === btn.dataset.month));
+    line.textContent = btn.dataset.label;
+  }
+
   function setWho(id) {
     if (id === PM.state.who) return;
     M.hap(8);
@@ -244,7 +276,7 @@
     }).then(() => {
       if (PM.state.who === id) after();
       const on = app.querySelector('.film__it.is-on');
-      const strip = app.querySelector('.film');
+      const strip = app.querySelector('.film__track');
       if (on && strip) strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.clientWidth) / 2, behavior: M.reduced() ? 'auto' : 'smooth' });
     });
   }
@@ -270,11 +302,18 @@
     const archive = on ? on.dataset.arc : (S.archives[0] ? S.archives[0].id : null);
     S.addMemory({ archive, what, amount, note, when: new Date(S.today), kind: amount ? 'receipt' : 'line' });
     PM.state.filter = 'all';
+    const reviewTop = PM.state.tab === 'review' ? app.scrollTop : 0;
     delete cache.home;                          // 首页重画，新便签从最上面落下来
+    delete cache.review;                        // 回望里的总额、点阵与月份也要跟着新记忆重画
     if (PM.state.tab === 'home' && !PM.state.detail) {
       const c = get('home');
       show(c.el);
       app.scrollTop = 0;
+      M.observe(c.el);
+    } else if (PM.state.tab === 'review' && !PM.state.detail) {
+      const c = get('review');
+      show(c.el);
+      app.scrollTop = reviewTop;                // 留在原章节，不把用户从回望底部踹回封面
       M.observe(c.el);
     }
     M.closeSheet();
@@ -447,8 +486,10 @@
     if ((n = q('.flash'))) return openArchive(n.dataset.archive, { kind: 'slide' });
     if ((n = q('.mini'))) return openMemory(n.dataset.id, null);
     if ((n = q('.card.note[data-id]'))) return openMemory(n.dataset.id, n);
+    if ((n = q('button[data-month]'))) return pickMonth(n);
+    if ((n = q('.dl[data-id]'))) return toggleDots(n);
     if ((n = q('.pp'))) return setPaper(n.dataset.paper);
-    if ((n = q('.lines__r[data-id], .dl[data-id], .dot[data-id], .mini-pol[data-id]'))) return openArchive(n.dataset.id, { kind: 'slide' });
+    if ((n = q('.lines__r[data-id], .mini-pol[data-id]'))) return openArchive(n.dataset.id, { kind: 'slide' });
     if ((n = q('[data-poster]'))) return showPoster(n.dataset.poster);
     if ((n = q('[data-toast]'))) return M.toast(n.dataset.toast);
   });
